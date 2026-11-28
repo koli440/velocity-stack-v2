@@ -139,7 +139,8 @@ function flagsAt(m, i) {
         : { code: 'hrv_high', label: `HRV 7-day average above your normal range for ${HRV_FLAG_DAYS}+ days (can also mean fatigue under heavy load)` })
     }
   }
-  const low = [['sleep_score', 'sleep'], ['legs_score', 'legs'], ['mood_score', 'mood']].filter(([k]) => c && Number(c[k]) <= LOW_SCORE).map(([, l]) => l)
+  // Scores can be missing (a WHOOP row before the rider rates the day): only given scores count.
+  const low = [['sleep_score', 'sleep'], ['legs_score', 'legs'], ['mood_score', 'mood']].filter(([k]) => c && c[k] != null && Number(c[k]) <= LOW_SCORE).map(([, l]) => l)
   if (low.length) flags.push({ code: 'subjective_low', label: `Low ${low.join(', ')}` })
   return { flags, hrv: cur, rhrDelta }
 }
@@ -225,9 +226,9 @@ export function trendSeries(checks, from, to) {
       rmssd: c?.rmssd_ms != null ? Number(c.rmssd_ms) : null,
       rhr: rhrOf(c),
       rhrBase: b.rhrReady ? r1(b.rhrMean) : null,
-      sleep: c ? Number(c.sleep_score) : null,
-      legs: c ? Number(c.legs_score) : null,
-      mood: c ? Number(c.mood_score) : null,
+      sleep: c?.sleep_score != null ? Number(c.sleep_score) : null,
+      legs: c?.legs_score != null ? Number(c.legs_score) : null,
+      mood: c?.mood_score != null ? Number(c.mood_score) : null,
     })
   }
   return out

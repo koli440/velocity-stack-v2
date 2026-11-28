@@ -12,6 +12,17 @@ export const CHAIN_MIN_INTERVAL_S = 3
 export const MAX_CHAIN_DEPTH = 20
 export const STRAVA_BACKFILL_TURN = 10
 
+// The hourly WHOOP cron re-syncs a rider only every 3 h (webhooks are the primary path; 10,000 requests/day per app).
+export const WHOOP_CRON_MIN_INTERVAL_S = 3 * 3600
+
+/** Minimum time between two runs of one connection. WHOOP: a webhook for one rider runs at once (sleep and recovery
+ *  events arrive close together), the hourly safety-net cron re-reads a rider only every 3 h (app-wide daily quota). */
+export function minIntervalFor(provider, { depth = 0, userId = null } = {}) {
+  if (depth > 0) return CHAIN_MIN_INTERVAL_S
+  if (provider === 'whoop') return userId ? CHAIN_MIN_INTERVAL_S : WHOOP_CRON_MIN_INTERVAL_S
+  return CRON_MIN_INTERVAL_S
+}
+
 function dateOnly(d) {
   return d.toISOString().split('T')[0]
 }
@@ -74,7 +85,7 @@ export function selectNewRides(rides, existing = [], source = 'intervals') {
 /** Auth failures are fatal (status 'error' until the user reconnects); everything else is retried. */
 export function classifySyncError(err, provider = 'intervals') {
   const status = err?.status
-  if (provider === 'wahoo' || provider === 'garmin') {
+  if (provider === 'wahoo' || provider === 'garmin' || provider === 'whoop') {
     const label = PROVIDER_LABELS[provider]
     const fatal = err?.fatal === true || status === 401
     return { fatal, message: String(err?.message || (fatal ? `${label} rejected the connection. Reconnect ${label}.` : 'Sync failed')).slice(0, 300) }
@@ -90,7 +101,7 @@ export function classifySyncError(err, provider = 'intervals') {
   return { fatal, message }
 }
 
-export const PROVIDER_LABELS = { intervals: 'Intervals.icu', strava: 'Strava', wahoo: 'Wahoo', garmin: 'Garmin' }
+export const PROVIDER_LABELS = { intervals: 'Intervals.icu', strava: 'Strava', wahoo: 'Wahoo', garmin: 'Garmin', whoop: 'WHOOP' }
 
 /** Connections the cron should process now: active, not attempted recently, least recently tried first.
  *  Credentials: an Intervals api_key or a Strava refresh_token. */
@@ -194,6 +205,7 @@ export function shouldChain({ results, depth = 0, provider, budgetLeft = true, m
 /** Progress line for a connection card while history is still being imported; null otherwise. */
 export function backfillProgressText(conn) {
   if (!conn || conn.status === 'disconnected' || conn.backfill_complete !== false) return null
+  if (conn.provider === 'whoop') return 'Reading your last 60 days from WHOOP'
   const done = Number(conn.backfill_imported) || 0
   const total = Number(conn.backfill_total) || 0
   const back = conn.backfill_cursor

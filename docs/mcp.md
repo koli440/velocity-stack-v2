@@ -139,7 +139,9 @@ short messages (never internals).
   and a text (<= 1000): without `title` the first line of `text` is the title (cut at 80) and the full text is kept
   when it is longer. `update_note(id, date?, title?, text?)`, `delete_note(id)`. Validated with `validateNote`.
 - `list_morning_checks(from, to, athlete_id?)` - morning readiness checks (docs/morning-check.md): id, date,
-  measured_at, resting HR, rMSSD, ln rMSSD, sleep / legs / mood, note, source and per day `status`
+  measured_at, resting HR, rMSSD, ln rMSSD, sleep / legs / mood (null on a WHOOP day not rated yet), note, source
+  (`manual|ble|whoop`), the device sleep fields `sleep_duration_min`, `sleep_efficiency_pct`, `bedtime`, `wake_time`
+  (WHOOP; null otherwise; WHOOP's recovery score is never stored) and per day `status`
   (`building|normal|easy|recovery`), `status_label`, `flags` ({ code, label }), `hrv_7d_ln`, `hrv_7d_vs_normal`,
   `rhr_vs_baseline_bpm`; plus `baseline` as of the last day (entries, needed 14, normal ln range, RHR), the status
   labels, the rules and a "guidance, not a verdict" note. The wrapper reads 70 days before `from` so the baseline and
