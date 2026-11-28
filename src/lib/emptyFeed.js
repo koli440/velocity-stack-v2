@@ -46,6 +46,20 @@ export function garminFlagMessage(flag) {
   return { text, isError }
 }
 
+/** Result of the WHOOP OAuth round trip (?whoop=<flag>) as [message, isError]. */
+export const WHOOP_FLAGS = {
+  connected: ['WHOOP connected. Reading your last 60 days into the morning check…', false],
+  denied: ['WHOOP authorization was cancelled.', true],
+  invalid_state: ['The WHOOP connection request expired. Please try again.', true],
+  not_configured: ['WHOOP is not configured on this deployment.', true],
+  error: ['Could not connect WHOOP. Please try again.', true],
+}
+
+export function whoopFlagMessage(flag) {
+  const [text, isError] = WHOOP_FLAGS[flag] || WHOOP_FLAGS.error
+  return { text, isError }
+}
+
 /** Result of the OAuth round trip (?intervals=<flag>). */
 export const INTERVALS_FLAGS = {
   connected: ['Intervals.icu connected. Importing your rides…', false],

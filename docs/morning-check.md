@@ -68,6 +68,15 @@ day's ln rMSSD, resting HR, RHR baseline and the three scores.
   measurement and only resting HR (from the HR samples) is filled in.
 - The values only fill the form (`source = ble`, `measured_at` = end of measurement); the rider saves as usual.
 
+## WHOOP (automatic device values)
+
+Riders who connect WHOOP on `/connections` get a `source = 'whoop'` check every morning with resting HR, rMSSD and
+sleep (duration, efficiency, bedtime, wake time; `20270195000000_whoop.sql`, details in docs/integrations.md "WHOOP").
+Only raw values: WHOOP's recovery score / colour is never imported, the readiness rules above apply unchanged. The rider
+rates sleep / legs / mood in the form afterwards (the form says the values came from WHOOP); until then the scores are
+null and raise no flag. A manual entry of that day keeps its values; WHOOP only fills empty device fields. The page
+shows the sleep line ("Slept 7 h 15 min · 93% efficiency") and a WHOOP tag in the list.
+
 ## MCP connector
 
 `list_morning_checks(from, to, athlete_id?)` (plans:read), `create_morning_check` / `update_morning_check`

@@ -18,6 +18,7 @@ export const callIntervals = (method, body) => call('/api/connections/intervals'
 export const callStrava = (method, body) => call('/api/connections/strava', method, body)
 export const callWahoo = (method, body) => call('/api/connections/wahoo', method, body)
 export const callGarmin = (method, body) => call('/api/connections/garmin', method, body)
+export const callWhoop = (method, body) => call('/api/connections/whoop', method, body)
 
 /** Starts the Strava OAuth round trip; `returnTo: 'home'` brings the rider back to the dashboard. */
 export async function startStravaAuthorize({ returnTo } = {}) {
@@ -56,6 +57,16 @@ export async function startGarminAuthorize({ returnTo } = {}) {
   })
   const data = await parseJsonResponse(res)
   if (!res.ok || !data.url) throw new Error(data.error || 'Could not start Garmin authorization')
+  window.location.href = data.url
+}
+
+/** Starts the WHOOP OAuth round trip (recovery and sleep for the morning check). */
+export async function startWhoopAuthorize({ returnTo } = {}) {
+  const res = await fetch(`/api/connections/whoop/authorize${returnTo === 'home' ? '?return=home' : ''}`, {
+    headers: await getAuthHeader(),
+  })
+  const data = await parseJsonResponse(res)
+  if (!res.ok || !data.url) throw new Error(data.error || 'Could not start WHOOP authorization')
   window.location.href = data.url
 }
 

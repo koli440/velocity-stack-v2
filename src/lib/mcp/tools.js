@@ -233,6 +233,11 @@ export function morningCheckView(m, readiness = null) {
     mood: num(m.mood_score),
     note: m.note || '',
     source: m.source || 'manual',
+    // Device sleep data (WHOOP sync; null for manual checks). WHOOP's own recovery score is never stored.
+    sleep_duration_min: num(m.sleep_duration_min),
+    sleep_efficiency_pct: num(m.sleep_efficiency_pct),
+    bedtime: m.bedtime || null,
+    wake_time: m.wake_time || null,
   }
   if (readiness) {
     out.status = readiness.status
@@ -719,7 +724,8 @@ export const TOOLS = {
     scope: 'plans:read',
     title: 'List morning checks (readiness)',
     description:
-      'Morning readiness checks between two dates (inclusive, max 366 days): resting HR, HRV (rMSSD, ln rMSSD), sleep / legs / mood 1-5, note, ' +
+      'Morning readiness checks between two dates (inclusive, max 366 days): resting HR, HRV (rMSSD, ln rMSSD), sleep / legs / mood 1-5 (null when not rated yet), note, ' +
+      'source (manual, ble strap, whoop), device sleep duration / efficiency / bedtime / wake time (WHOOP), ' +
       'and per day the status (building baseline, normal, easy day suggested, consider recovery) with its flags, plus the baseline ' +
       '(60 days, normal HRV range = mean +- 0.5 SD of ln rMSSD, resting HR). Guidance, not a verdict. Coaches can read an athlete\'s checks.',
     inputSchema: {
