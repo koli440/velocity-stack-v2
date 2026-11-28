@@ -94,6 +94,17 @@ export function createMcpData({ service, tokenHash, userId }) {
     updateNote: (id, fields) => rpc('mcp_note_update', { p_id: id, p_fields: fields }),
     deleteNote: (id) => rpc('mcp_note_delete', { p_id: id }),
 
+    // Morning checks (20270194000000_morning_checks.sql): list for the token user or an actively coached
+    // athlete; create / update only on the token user's own account.
+    listMorningChecks: ({ riderId, from, to }) => rpc('mcp_morning_checks_list', { p_rider: riderId, p_from: from, p_to: to }).then((r) => r || []),
+    createMorningCheck: ({ date, fields }) => rpc('mcp_morning_check_create', { p_date: date, p_fields: fields }),
+    updateMorningCheck: (id, fields) => rpc('mcp_morning_check_update', { p_id: id, p_fields: fields }),
+
+    // Effective-dated FTP / LT / weight entries valid on `date`, and the write (acting as the token user).
+    thresholdsAt: ({ riderId, date }) => rpc('mcp_thresholds_at', { p_rider: riderId, p_date: date }),
+    updateThresholds: ({ riderId, date, ftpW, lt, weightKg }) =>
+      rpc('mcp_thresholds_update', { p_rider: riderId, p_date: date, p_ftp_w: ftpW, p_lt: lt, p_weight_kg: weightKg }),
+
     async listActivities({ from, to, limit }) {
       const rows = check(
         await service.from('activities').select(ACTIVITY_SUMMARY_COLUMNS).eq('user_id', userId)

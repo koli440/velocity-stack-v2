@@ -380,3 +380,11 @@ New function `coach_fitness_activities(p_riders uuid[] default null, p_days int 
 `chat_threads` (id = coaching relationship id), `chat_messages` (body ≤ 4000, optional own-activity / planned-workout link, soft delete), `chat_reads`, `chat_log` (rate limit), `chat_reports` (body snapshot). RLS on; only a participant SELECT policy on `chat_messages` (for realtime); everything else via RPCs. Migration `20270154000000_coach_chat.sql`.
 `licence_bodies` (admin-maintained body/level list), `coach_licences` (one per coach; status unverified/pending/verified/rejected/expired/revoked; trigger resets verification on change), `licence_audit`. RLS on, no client privileges; private bucket `licence-evidence` (owner + admin read). Migration `20270155000000_coach_licences.sql`.
 `coach_billing_accounts` (Stripe Express account per coach, capability flags), `coach_subscriptions`, `payments_ledger`, `stripe_events` (webhook idempotency). RLS on, no client privileges; written only by service-role functions `billing_*`; clients read via `my_billing_status` / `my_rider_subscriptions` (flag enforced). Migration `20270156000000_coach_billing.sql`.
+
+## Morning checks (`20270194000000_morning_checks.sql`)
+
+`morning_checks(id, rider_id, check_date, measured_at, resting_hr_bpm, rmssd_ms, ln_rmssd GENERATED, sleep_score,
+legs_score, mood_score, note, source manual|ble, created_at, updated_at)`, one row per rider and day. RLS: rider
+read/write, active coach (`is_coach_of`) read only. Column grants for the input columns only. MCP wrappers
+`mcp_morning_checks_list`, `mcp_morning_check_create`, `mcp_morning_check_update`, `mcp_thresholds_at`,
+`mcp_thresholds_update` (service role only). See [morning-check.md](morning-check.md) and [mcp.md](mcp.md).

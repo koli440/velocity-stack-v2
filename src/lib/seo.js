@@ -63,6 +63,7 @@ export const PRIVATE_PATHS = [
   '/coach/',
   '/c/',
   '/lab/report/',
+  '/morning-check',
   '/coaches',
   '/feedback',
   '/fitness',

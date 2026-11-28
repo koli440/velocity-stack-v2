@@ -7,6 +7,11 @@ import {
 } from '../plannedWorkouts.js'
 import { RACE_DISCIPLINES, RACE_PRIORITIES, RACE_NAME_MAX, RACE_LOCATION_MAX, RACE_NOTES_MAX, validateRace } from '../calendarRaces.js'
 import { NOTE_TITLE_MAX, NOTE_BODY_MAX, validateNote } from '../calendarNotes.js'
+import { validateMorningCheck, RHR_MIN, RHR_MAX, RMSSD_MIN, RMSSD_MAX, MORNING_NOTE_MAX } from '../morningCheck.js'
+import { readinessByDay, baselineFor, addDaysKey, LOOKBACK_DAYS, STATUS_LABELS, GUIDANCE_NOTE } from '../morningReadiness.js'
+import { validateFtpEntry } from '../ftpHistory.js'
+import { validateWeightEntry, WEIGHT_MIN_KG, WEIGHT_MAX_KG } from '../weightHistory.js'
+import { validateLtEntry } from '../lactateThresholds.js'
 import { textResult } from './protocol.js'
 
 export class ToolError extends Error {}
@@ -209,6 +214,64 @@ export function noteFields(args, { create = false } = {}) {
   const out = {}
   if (draft.title !== undefined) out.title = v.value.title
   if (draft.body !== undefined) out.body = v.value.body
+  return out
+}
+
+/** A morning_checks row (+ its readiness of readinessByDay, if known) -> tool output. */
+export function morningCheckView(m, readiness = null) {
+  if (!m) return null
+  const num = (v) => (v == null ? null : Number(v))
+  const out = {
+    id: m.id,
+    date: m.check_date,
+    measured_at: m.measured_at || null,
+    resting_hr_bpm: num(m.resting_hr_bpm),
+    rmssd_ms: num(m.rmssd_ms),
+    ln_rmssd: num(m.ln_rmssd),
+    sleep: num(m.sleep_score),
+    legs: num(m.legs_score),
+    mood: num(m.mood_score),
+    note: m.note || '',
+    source: m.source || 'manual',
+  }
+  if (readiness) {
+    out.status = readiness.status
+    out.status_label = readiness.label
+    out.flags = readiness.flags
+    out.hrv_7d_ln = readiness.hrv_7d_ln
+    out.hrv_7d_vs_normal = readiness.hrv_7d_state
+    out.rhr_vs_baseline_bpm = readiness.rhr_delta_bpm
+  }
+  return out
+}
+
+// Tool argument -> column of public.morning_checks.
+const MORNING_ARGS = [['resting_hr_bpm', 'resting_hr_bpm'], ['rmssd_ms', 'rmssd_ms'], ['sleep', 'sleep_score'], ['legs', 'legs_score'], ['mood', 'mood_score'], ['note', 'note'], ['measured_at', 'measured_at']]
+const MORNING_VALID_BASE = { check_date: '2026-01-01', resting_hr_bpm: 50, rmssd_ms: null, sleep_score: 3, legs_score: 3, mood_score: 3, note: '', measured_at: null }
+
+/**
+ * Morning-check fields given, validated with the app's validateMorningCheck (partial for updates: checked
+ * against a valid baseline). rmssd_ms: null clears it on update. `today` bounds the date (no future days).
+ */
+export function morningFields(args, { create = false, today = null } = {}) {
+  const draft = {}
+  for (const [arg, col] of MORNING_ARGS) {
+    if (args[arg] === undefined) continue
+    if (arg === 'note') draft.note = stringArg(args.note, 'note')
+    else if (arg === 'measured_at') {
+      if (args.measured_at !== null && typeof args.measured_at !== 'string') fail('measured_at must be an ISO date-time')
+      draft.measured_at = args.measured_at
+    } else {
+      if (args[arg] !== null && typeof args[arg] !== 'number') fail(`${arg} must be a number`)
+      if (args[arg] === null && arg !== 'rmssd_ms') fail(`${arg} must be a number`)
+      draft[col] = args[arg]
+    }
+  }
+  if (create) for (const k of ['resting_hr_bpm', 'sleep', 'legs', 'mood']) if (args[k] == null) fail(`${k} is required`)
+  const v = validateMorningCheck({ ...MORNING_VALID_BASE, ...draft, check_date: args.date ?? MORNING_VALID_BASE.check_date, source: 'manual' }, { today })
+  if (v.error) fail(v.error)
+  const out = {}
+  for (const k of Object.keys(draft)) out[k] = v.value[k]
   return out
 }
 
@@ -651,6 +714,187 @@ export const TOOLS = {
       return { deleted: id }
     },
   },
+
+  list_morning_checks: {
+    scope: 'plans:read',
+    title: 'List morning checks (readiness)',
+    description:
+      'Morning readiness checks between two dates (inclusive, max 366 days): resting HR, HRV (rMSSD, ln rMSSD), sleep / legs / mood 1-5, note, ' +
+      'and per day the status (building baseline, normal, easy day suggested, consider recovery) with its flags, plus the baseline ' +
+      '(60 days, normal HRV range = mean +- 0.5 SD of ln rMSSD, resting HR). Guidance, not a verdict. Coaches can read an athlete\'s checks.',
+    inputSchema: {
+      type: 'object',
+      properties: { from: dateProp('First day, YYYY-MM-DD'), to: dateProp('Last day, YYYY-MM-DD'), athlete_id: athleteIdProp },
+      required: ['from', 'to'],
+      additionalProperties: false,
+    },
+    annotations: RO,
+    async run(args, { data }) {
+      onlyKeys(args, ['from', 'to', 'athlete_id'])
+      const { from, to } = rangeArgs(args, MAX_RANGE_DAYS)
+      const riderId = uuidArg(args.athlete_id, 'athlete_id', { optional: true })
+      // History before `from` is read for the baseline and the multi-day rules, then left out of the list.
+      const rows = (await data.listMorningChecks({ riderId, from: addDaysKey(from, -LOOKBACK_DAYS), to })) || []
+      const readiness = readinessByDay(rows)
+      return {
+        checks: rows.filter((m) => m.check_date >= from && m.check_date <= to).map((m) => morningCheckView(m, readiness.get(m.check_date))),
+        baseline: baselineFor(rows, addDaysKey(to, 1)),
+        statuses: STATUS_LABELS,
+        rules: 'Flags: resting HR >= baseline + 5 bpm; HRV 7-day average outside the normal range (either direction) for 2+ days; any of sleep/legs/mood <= 2. 0-1 flags = normal, 2+ = easy day suggested, 2+ on 3+ consecutive days = consider recovery. Needs 14 checks for a baseline.',
+        guidance: GUIDANCE_NOTE,
+      }
+    },
+  },
+
+  create_morning_check: {
+    scope: 'plans:write',
+    title: 'Log a morning check',
+    description:
+      'Logs the athlete\'s morning readiness check for a day (own account only, one per day; use update_morning_check to change it): ' +
+      'resting HR and optional HRV rMSSD measured lying down right after waking, and sleep, legs and mood rated 1 (bad) to 5 (good).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        date: dateProp('Day of the check, YYYY-MM-DD (not in the future)'),
+        resting_hr_bpm: { type: 'number', minimum: RHR_MIN, maximum: RHR_MAX },
+        rmssd_ms: { type: 'number', minimum: RMSSD_MIN, maximum: RMSSD_MAX, description: 'HRV rMSSD in milliseconds (e.g. from HRV4Training or Elite HRV)' },
+        sleep: { type: 'integer', minimum: 1, maximum: 5 },
+        legs: { type: 'integer', minimum: 1, maximum: 5 },
+        mood: { type: 'integer', minimum: 1, maximum: 5 },
+        note: { type: 'string', maxLength: MORNING_NOTE_MAX },
+        measured_at: { type: 'string', format: 'date-time', description: 'Optional time of the measurement' },
+      },
+      required: ['date', 'resting_hr_bpm', 'sleep', 'legs', 'mood'],
+      additionalProperties: false,
+    },
+    annotations: WRITE,
+    write: true,
+    async run(args, { data, now }) {
+      onlyKeys(args, ['date', 'resting_hr_bpm', 'rmssd_ms', 'sleep', 'legs', 'mood', 'note', 'measured_at'])
+      const date = dayArg(args.date, 'date')
+      const fields = { ...morningFields(args, { create: true, today: latestDay(now) }), source: 'manual' }
+      return { morning_check: morningCheckView(await data.createMorningCheck({ date, fields })) }
+    },
+  },
+
+  update_morning_check: {
+    scope: 'plans:write',
+    title: 'Edit a morning check',
+    description: 'Changes a morning check (own account only). Fields left out stay as they are; rmssd_ms null removes the HRV value.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Morning check id (see list_morning_checks)' },
+        date: dateProp('New day, YYYY-MM-DD'),
+        resting_hr_bpm: { type: 'number', minimum: RHR_MIN, maximum: RHR_MAX },
+        rmssd_ms: { type: ['number', 'null'], minimum: RMSSD_MIN, maximum: RMSSD_MAX },
+        sleep: { type: 'integer', minimum: 1, maximum: 5 },
+        legs: { type: 'integer', minimum: 1, maximum: 5 },
+        mood: { type: 'integer', minimum: 1, maximum: 5 },
+        note: { type: 'string', maxLength: MORNING_NOTE_MAX },
+        measured_at: { type: ['string', 'null'], format: 'date-time' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: WRITE,
+    write: true,
+    async run(args, { data, now }) {
+      onlyKeys(args, ['id', 'date', 'resting_hr_bpm', 'rmssd_ms', 'sleep', 'legs', 'mood', 'note', 'measured_at'])
+      const id = uuidArg(args.id, 'id')
+      const today = latestDay(now)
+      const fields = morningFields(args, { today })
+      if (args.date !== undefined) {
+        fields.check_date = dayArg(args.date, 'date')
+        if (fields.check_date > today) fail('A morning check cannot be in the future.')
+      }
+      if (!Object.keys(fields).length) fail('Nothing to update')
+      return { morning_check: morningCheckView(await data.updateMorningCheck(id, fields)) }
+    },
+  },
+
+  update_athlete_thresholds: {
+    scope: 'plans:write',
+    title: 'Update FTP, lactate thresholds or weight',
+    description:
+      'Sets the athlete\'s FTP, LT1 / LT2 (power and heart rate) and/or body weight, effective from a day (default today), e.g. after a test. ' +
+      'Values are validated like in the app (FTP 1-2500 W, LT HR 30-250 bpm, LT1 below LT2, weight 20-300 kg). Thresholds left out stay; ' +
+      'an entry on the same day is replaced. Coaches can pass athlete_id.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        effective_from: dateProp('First day the values apply, YYYY-MM-DD (default today)'),
+        ftp_w: { type: 'integer', minimum: 1, maximum: 2500 },
+        lt1_power_w: { type: 'integer', minimum: 1, maximum: 2500 },
+        lt1_hr_bpm: { type: 'integer', minimum: 30, maximum: 250 },
+        lt2_power_w: { type: 'integer', minimum: 1, maximum: 2500 },
+        lt2_hr_bpm: { type: 'integer', minimum: 30, maximum: 250 },
+        weight_kg: { type: 'number', minimum: WEIGHT_MIN_KG, maximum: WEIGHT_MAX_KG },
+        athlete_id: athleteIdProp,
+      },
+      additionalProperties: false,
+    },
+    annotations: WRITE,
+    write: true,
+    async run(args, { data, now }) {
+      const keys = ['ftp_w', 'lt1_power_w', 'lt1_hr_bpm', 'lt2_power_w', 'lt2_hr_bpm', 'weight_kg']
+      onlyKeys(args, ['effective_from', 'athlete_id', ...keys])
+      for (const k of keys) if (args[k] !== undefined && typeof args[k] !== 'number') fail(`${k} must be a number`)
+      if (!keys.some((k) => args[k] !== undefined)) fail('Nothing to update')
+      const today = latestDay(now)
+      const date = args.effective_from == null ? utcDay(now) : dayArg(args.effective_from, 'effective_from')
+      if (date > today) fail('effective_from must not be in the future')
+      const riderId = uuidArg(args.athlete_id, 'athlete_id', { optional: true })
+
+      let ftpW = null
+      if (args.ftp_w !== undefined) {
+        const v = validateFtpEntry({ effective_from: date, ftp_w: args.ftp_w })
+        if (v.error) fail(v.error)
+        ftpW = v.entry.ftp_w
+      }
+      let weightKg = null
+      if (args.weight_kg !== undefined) {
+        const v = validateWeightEntry({ effective_from: date, weight_kg: args.weight_kg })
+        if (v.error) fail(v.error)
+        weightKg = v.entry.weight_kg
+      }
+      const before = (await data.thresholdsAt({ riderId, date })) || {}
+      let lt = null
+      const ltArgs = { lt1_power_w: 'lt1_power_w', lt1_hr_bpm: 'lt1_hr', lt2_power_w: 'lt2_power_w', lt2_hr_bpm: 'lt2_hr' }
+      if (Object.keys(ltArgs).some((k) => args[k] !== undefined)) {
+        // An LT entry holds all four values: merge the new ones into the entry valid on that day (like the app).
+        const raw = { effective_from: date }
+        for (const [arg, col] of Object.entries(ltArgs)) raw[col] = args[arg] !== undefined ? args[arg] : before.lt?.[col] ?? null
+        const v = validateLtEntry(raw)
+        if (v.error) fail(v.error)
+        lt = { lt1_power_w: v.entry.lt1_power_w, lt1_hr: v.entry.lt1_hr, lt2_power_w: v.entry.lt2_power_w, lt2_hr: v.entry.lt2_hr }
+      }
+      const after = (await data.updateThresholds({ riderId, date, ftpW, lt, weightKg })) || {}
+      const replaced = []
+      if (ftpW != null && before.ftp?.effective_from === date) replaced.push('ftp')
+      if (lt && before.lt?.effective_from === date) replaced.push('lactate_thresholds')
+      if (weightKg != null && before.weight?.effective_from === date) replaced.push('weight')
+      return {
+        effective_from: date,
+        previous: thresholdsView(before),
+        now: thresholdsView(after),
+        replaced_entries_on_that_day: replaced,
+      }
+    },
+  },
+}
+
+const utcDay = (now) => (now instanceof Date ? now : new Date()).toISOString().slice(0, 10)
+// Riders ahead of UTC may already be on the next calendar day.
+const latestDay = (now) => addDaysKey(utcDay(now), 1)
+
+export function thresholdsView(t) {
+  const n = (v) => (v == null ? null : Number(v))
+  return {
+    ftp_w: n(t?.ftp?.ftp_w),
+    lactate_thresholds: t?.lt ? { lt1_power_w: n(t.lt.lt1_power_w), lt1_hr_bpm: n(t.lt.lt1_hr), lt2_power_w: n(t.lt.lt2_power_w), lt2_hr_bpm: n(t.lt.lt2_hr) } : null,
+    weight_kg: n(t?.weight?.weight_kg),
+  }
 }
 
 function plainFields(args) {
@@ -691,6 +935,7 @@ export function toolErrorMessage(err) {
     'Invalid workout values', 'Structure is too long', 'Structure contains invalid characters', 'Invalid structure', 'Pick a range',
     'Macro planner is not enabled', 'You are not coaching this rider', 'Activity not found', 'Template not available', 'Not found',
     'Race not found', 'Too many races on this day', 'Invalid race values', 'Note not found', 'Too many notes on this day', 'Invalid note values',
+    'Morning check not found', 'A morning check already exists for this day', 'Invalid morning check values', 'Invalid threshold values', 'Nothing to update',
   ]
   const hit = known.find((k) => msg.includes(k))
   return hit ? msg.slice(msg.indexOf(hit)).split('\n')[0].slice(0, 200) : 'Something went wrong. Please try again.'

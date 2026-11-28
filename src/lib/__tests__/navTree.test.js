@@ -17,7 +17,7 @@ const th = (id, minutes, extra = {}) => ({ id, other_name: `Rider ${id}`, unread
 test('menu tree: top level, groups and their order', () => {
   const tree = buildNavTree({ signedIn: true })
   assert.deepEqual(keys(tree), ['home', 'training', 'pb-vault', 'tools', 'community', 'lab', 'about', 'feedback', 'settings'])
-  assert.deepEqual(find(tree, 'training').children.map((c) => c.label), ['Calendar', 'Fitness', 'Templates'])
+  assert.deepEqual(find(tree, 'training').children.map((c) => c.label), ['Calendar', 'Fitness', 'Morning check', 'Templates'])
   assert.deepEqual(find(tree, 'tools').children.map((c) => c.label), ['Gear Architect', 'Pursuit Strategist', 'Velodromes'])
   assert.deepEqual(find(tree, 'home').children.map((c) => c.href), ['/', '/?scope=following'])
   assert.deepEqual(find(tree, 'community').children[0].children.map((c) => c.href), ['/riders?tab=find', '/riders?tab=following'])

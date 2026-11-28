@@ -14,6 +14,7 @@ const L = {
   },
   calendar: { key: 'calendar', label: 'Calendar', icon: 'calendar', href: '/calendar' },
   fitness: { key: 'fitness', label: 'Fitness', icon: 'chart', href: '/fitness' },
+  morningCheck: { key: 'morning-check', label: 'Morning check', icon: 'sun', href: '/morning-check' },
   pbVault: { key: 'pb-vault', label: 'Personal Best Vault', icon: 'trophy', href: '/pb-vault' },
   riders: {
     key: 'riders', label: 'Riders', icon: 'users', href: '/riders',
@@ -73,7 +74,7 @@ const group = (key, label, icon, children, matches = []) => ({ key, label, icon,
 export function buildNavTree({ signedIn = true, isAdmin = false, moduleEnabled = false, threads = [], hasPayments = false, hasPlan = false } = {}) {
   const tree = [L.home]
   // Read-only plan from the athlete's coach; only present once a plan is published (docs/macro-planner.md).
-  const training = [L.calendar, L.fitness, L.templates]
+  const training = [L.calendar, L.fitness, L.morningCheck, L.templates]
   if (signedIn && hasPlan) training.push({ key: 'training-plan', label: 'Training plan', href: '/training-plan' })
   tree.push(group('training', 'Training', 'calendar', training))
   const messages = messagesNode(threads)

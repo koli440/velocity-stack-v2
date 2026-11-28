@@ -35,7 +35,7 @@ test('athlete tree: header, grouped pages, sectioned Lab, Messages and the way b
   assert.equal(tree[0].label, 'Viewing Amy')
   assert.equal(buildAthleteTree(RID, null)[0].label, 'Viewing athlete')
   const training = tree.find((n) => n.key === 'training')
-  assert.deepEqual(training.children.map((c) => c.label), ['Activities', 'Calendar', 'Fitness', 'Templates'])
+  assert.deepEqual(training.children.map((c) => c.label), ['Activities', 'Calendar', 'Fitness', 'Morning check', 'Templates'])
   assert.ok(training.children.every((c) => !c.icon))
   const lab = tree.find((n) => n.key === 'lab')
   assert.equal(lab.type, 'group')

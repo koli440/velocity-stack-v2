@@ -25,6 +25,7 @@ const CAN_DO = [
   ['chart', 'Review your rides', 'Activities with power, heart rate, cadence, peaks, time in zones and splits, next to the planned workout they completed. No GPS data is shared.'],
   ['clipboard', 'Run analysis templates', 'Run your own, public or system templates on a ride and see every interval it found, stored just as if you had run it yourself.'],
   ['trend', 'Check fitness and form', 'Fitness, fatigue and form from your training load, the weekly ramp and the daily trend, plus your FTP, weight, zones and upcoming races.'],
+  ['sun', 'Look at your mornings', 'Your morning checks (resting HR, HRV, sleep, legs, mood) with the readiness trend, for weekly reviews. Claude can also log a check and set new thresholds after a test.'],
 ]
 
 const TOOLS = [
@@ -43,6 +44,10 @@ const TOOLS = [
   ['create_note', 'Adds a note to a day.'],
   ['update_note', 'Changes a note.'],
   ['delete_note', 'Deletes a note.'],
+  ['list_morning_checks', 'Your morning checks (resting HR, HRV, sleep, legs, mood) with the daily readiness status and baseline.'],
+  ['create_morning_check', 'Logs a morning check for a day.'],
+  ['update_morning_check', 'Changes a morning check.'],
+  ['update_athlete_thresholds', 'Sets FTP, LT1 / LT2 or weight from a day on, e.g. after a test.'],
   ['list_activities', 'Completed activities between two dates.'],
   ['get_activity', 'Details of one activity: summary, peaks, zones, splits, template results.'],
   ['list_templates', 'Analysis templates you can run.'],
@@ -56,6 +61,7 @@ const PROMPTS = [
   'How did yesterday’s ride compare with the planned workout? Find the intervals and their power.',
   'My form is very negative. Move Thursday’s VO2max session to Saturday and make Thursday an easy spin.',
   'Show my fitness, fatigue and form for the last six weeks and tell me whether I’m ramping too fast.',
+  'Weekly review: compare my morning checks with last week’s training load. Was the easy-day suggestion on Thursday justified?',
 ]
 
 export default function ClaudePage() {
