@@ -3,8 +3,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { parseJsonResponse } from '../lib/httpJson'
 import { getAuthHeader } from '../lib/supabase'
-import { callIntervals, callStrava, callWahoo, callGarmin, startStravaAuthorize, startWahooAuthorize, startGarminAuthorize, startIntervalsAuthorize, fetchConnection } from '../lib/connectionsClient'
-import { stravaFlagMessage, wahooFlagMessage, garminFlagMessage, intervalsFlagMessage } from '../lib/emptyFeed'
+import { callIntervals, callStrava, callWahoo, callGarmin, callWhoop, startStravaAuthorize, startWahooAuthorize, startGarminAuthorize, startWhoopAuthorize, startIntervalsAuthorize, fetchConnection } from '../lib/connectionsClient'
+import { stravaFlagMessage, wahooFlagMessage, garminFlagMessage, whoopFlagMessage, intervalsFlagMessage } from '../lib/emptyFeed'
 import { NO_HISTORY_NOTE } from '../lib/garminCopy'
 import {
   DEFAULT_BACKFILL_DAYS,
@@ -86,6 +86,20 @@ const OAUTH_PROVIDERS = {
       'Import rides and gym sessions recorded on your Garmin devices (with their .fit files) directly from Garmin Connect, and send planned workouts to your Garmin calendar. A ride that is already here from Intervals.icu is kept once; a Garmin ride replaces a Strava copy.',
     notice: NO_HISTORY_NOTE,
     setup: 'an administrator needs to add the Garmin app credentials',
+  },
+  whoop: {
+    label: 'WHOOP',
+    call: callWhoop,
+    start: startWhoopAuthorize,
+    flagMessage: whoopFlagMessage,
+    buttonCls: 'bg-slate-900 dark:bg-white dark:text-slate-950',
+    noBackfill: true,
+    accountLabel: 'WHOOP member',
+    description:
+      'Fills your morning check every day from WHOOP: resting HR, HRV (rMSSD) and sleep (duration, efficiency, bed and wake time). Only raw values are used; WHOOP\'s recovery score and colour are not imported, your own baseline and 7-day trend apply. Your sleep, legs and mood ratings and notes are never changed.',
+    notice: 'Connecting reads your last 60 days; new nights arrive shortly after WHOOP scores them.',
+    connectedNotice: 'New nights arrive shortly after WHOOP scores them, with a check every few hours.',
+    setup: 'an administrator needs to add the WHOOP app credentials',
   },
 }
 
@@ -201,7 +215,7 @@ function OAuthProviderCard({ userId, provider }) {
       {connected ? (
         <div className="space-y-2">
           <p className="text-[11px] text-slate-500 dark:text-slate-300">
-            Athlete {conn.external_athlete_id || '—'} · Last sync:{' '}
+            {cfg.accountLabel || 'Athlete'} {conn.external_athlete_id || '—'} · Last sync:{' '}
             {conn.last_synced_at ? new Date(conn.last_synced_at).toLocaleString() : 'never'}
           </p>
           <HealthLine conn={conn} />
@@ -233,7 +247,7 @@ function OAuthProviderCard({ userId, provider }) {
             </select>
           </div>
           )}
-          <p className="text-[11px] text-slate-400">{cfg.notice}</p>
+          <p className="text-[11px] text-slate-400">{cfg.connectedNotice || cfg.notice}</p>
           {provider === 'wahoo' && <PlannedPushSetting userId={userId} provider="wahoo" />}
           {provider === 'garmin' && <PlannedPushSetting userId={userId} provider="garmin" />}
           {syncMsg && <p className="text-[11px] text-slate-500 dark:text-slate-300">{syncMsg}</p>}
@@ -273,7 +287,7 @@ function OAuthProviderCard({ userId, provider }) {
         </p>
       ) : (
         <>
-        {cfg.noBackfill && <p className="text-[11px] text-amber-500">{cfg.notice}</p>}
+        {cfg.noBackfill && <p className={`text-[11px] ${provider === 'whoop' ? 'text-slate-400' : 'text-amber-500'}`}>{cfg.notice}</p>}
         <button
           type="button"
           disabled={busy || configured === null}
@@ -373,7 +387,7 @@ export function IntervalsCard({ userId }) {
         {showSummary ? (
           <div className="space-y-2">
             <p className="text-[11px] text-slate-500 dark:text-slate-300">
-              Athlete {conn.external_athlete_id || '—'} · Last sync:{' '}
+              {cfg.accountLabel || 'Athlete'} {conn.external_athlete_id || '—'} · Last sync:{' '}
               {conn.last_synced_at ? new Date(conn.last_synced_at).toLocaleString() : 'never'}
             </p>
             <HealthLine conn={conn} />
@@ -555,4 +569,8 @@ export function StravaCard({ userId }) {
 
 export function WahooCard({ userId }) {
   return <OAuthProviderCard userId={userId} provider="wahoo" />
+}
+
+export function WhoopCard({ userId }) {
+  return <OAuthProviderCard userId={userId} provider="whoop" />
 }

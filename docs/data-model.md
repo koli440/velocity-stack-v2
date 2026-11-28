@@ -388,3 +388,6 @@ legs_score, mood_score, note, source manual|ble, created_at, updated_at)`, one r
 read/write, active coach (`is_coach_of`) read only. Column grants for the input columns only. MCP wrappers
 `mcp_morning_checks_list`, `mcp_morning_check_create`, `mcp_morning_check_update`, `mcp_thresholds_at`,
 `mcp_thresholds_update` (service role only). See [morning-check.md](morning-check.md) and [mcp.md](mcp.md).
+WHOOP (`20270195000000_whoop.sql`): nullable device columns `sleep_duration_min` (0-1440), `sleep_efficiency_pct`
+(0-100), `bedtime`, `wake_time` (written by the server sync only), source `whoop`; resting HR and the three scores are
+nullable for `whoop` rows only (manual / strap rows still need all four). `connections.provider` accepts `whoop`.

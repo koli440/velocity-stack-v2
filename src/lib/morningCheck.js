@@ -9,14 +9,40 @@ export const RMSSD_MAX = 300
 export const SCORE_MIN = 1
 export const SCORE_MAX = 5
 export const MORNING_NOTE_MAX = 500
-export const MORNING_SOURCES = Object.freeze(['manual', 'ble'])
+// 'whoop' rows are created by the WHOOP sync (src/lib/whoop.js); the rider adds the scores later.
+export const MORNING_SOURCES = Object.freeze(['manual', 'ble', 'whoop'])
+export const SOURCE_LABELS = Object.freeze({ manual: '', ble: 'strap', whoop: 'WHOOP' })
 export const SCORE_FIELDS = Object.freeze([
   { key: 'sleep_score', label: 'Sleep', low: 'poor', high: 'great' },
   { key: 'legs_score', label: 'Legs', low: 'heavy', high: 'fresh' },
   { key: 'mood_score', label: 'Mood', low: 'low', high: 'great' },
 ])
 export const MORNING_CHECK_COLUMNS =
-  'id, rider_id, check_date, measured_at, resting_hr_bpm, rmssd_ms, ln_rmssd, sleep_score, legs_score, mood_score, note, source, created_at, updated_at'
+  'id, rider_id, check_date, measured_at, resting_hr_bpm, rmssd_ms, ln_rmssd, sleep_score, legs_score, mood_score, note, source, ' +
+  'sleep_duration_min, sleep_efficiency_pct, bedtime, wake_time, created_at, updated_at'
+
+/** "7 h 25 min" for a sleep duration in minutes, or ''. */
+export function formatSleepDuration(min) {
+  const n = Number(min)
+  if (min == null || !Number.isFinite(n) || n < 0) return ''
+  const h = Math.floor(n / 60)
+  const m = Math.round(n - h * 60)
+  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`
+}
+
+/** Short device sleep line of a check ("Slept 7 h 25 min · 91% efficiency"), or ''. */
+export function sleepSummary(c) {
+  const parts = []
+  const d = formatSleepDuration(c?.sleep_duration_min)
+  if (d) parts.push(`Slept ${d}`)
+  if (c?.sleep_efficiency_pct != null) parts.push(`${Number(c.sleep_efficiency_pct)}% efficiency`)
+  return parts.join(' · ')
+}
+
+/** Whether the rider still has to rate the day (a WHOOP row arrives without scores). */
+export function needsScores(c) {
+  return !!c && (c.sleep_score == null || c.legs_score == null || c.mood_score == null)
+}
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 

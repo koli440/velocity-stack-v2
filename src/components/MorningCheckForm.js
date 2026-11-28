@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase'
 import { dayKey } from '../lib/calendar'
 import {
   validateMorningCheck, formFromCheck, saveMorningCheck, deleteMorningCheck, SCORE_FIELDS, MORNING_NOTE_MAX,
-  RHR_MIN, RHR_MAX, RMSSD_MIN, RMSSD_MAX,
+  RHR_MIN, RHR_MAX, RMSSD_MIN, RMSSD_MAX, sleepSummary, needsScores,
 } from '../lib/morningCheck'
 
 const field = 'w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white'
@@ -111,6 +111,12 @@ export default function MorningCheckForm({ riderId, initialDay, checks, onSaved 
         </label>
         {existing && <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 pb-2">Saved check · editing</span>}
       </div>
+      {existing?.source === 'whoop' && (
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-2" data-testid="morning-whoop-hint">
+          Resting HR, HRV and sleep came from WHOOP{sleepSummary(existing) ? ` (${sleepSummary(existing)})` : ''}.
+          {needsScores(existing) ? ' Rate sleep, legs and mood to complete the check.' : ''}
+        </p>
+      )}
 
       <MorningCheckLive onResult={onLive} />
 

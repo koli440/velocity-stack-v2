@@ -9,7 +9,7 @@ import { HrvRhrChart, ScoresChart, MORNING_COLORS } from './MorningCheckTrend'
 import { supabase } from '../lib/supabase'
 import { dayKey } from '../lib/calendar'
 import { formatDate } from '../lib/dateFormat'
-import { fetchMorningChecks, checksByDay, isDay } from '../lib/morningCheck'
+import { fetchMorningChecks, checksByDay, isDay, sleepSummary, needsScores, SOURCE_LABELS } from '../lib/morningCheck'
 import { readinessByDay, trendSeries, addDaysKey, LOOKBACK_DAYS, GUIDANCE_NOTE, BASELINE_MIN_ENTRIES } from '../lib/morningReadiness'
 
 const RANGES = [['30', '30 days'], ['60', '60 days'], ['90', '90 days']]
@@ -39,9 +39,12 @@ function Today({ r, check, readOnly }) {
       <div className="flex flex-wrap items-center gap-2">
         <MorningStatusChip r={r} />
         <span className="text-xs text-slate-600 dark:text-slate-300">
-          RHR <b>{check.resting_hr_bpm}</b> bpm{check.rmssd_ms != null && <> · rMSSD <b>{Number(check.rmssd_ms)}</b> ms</>} · sleep {check.sleep_score} · legs {check.legs_score} · mood {check.mood_score}
+          {check.resting_hr_bpm != null && <>RHR <b>{check.resting_hr_bpm}</b> bpm</>}
+          {check.rmssd_ms != null && <> · rMSSD <b>{Number(check.rmssd_ms)}</b> ms</>}
+          {needsScores(check) ? (readOnly ? ' · not rated yet' : ' · rate sleep, legs and mood below') : ` · sleep ${check.sleep_score} · legs ${check.legs_score} · mood ${check.mood_score}`}
         </span>
       </div>
+      {sleepSummary(check) && <p className="text-xs text-slate-600 dark:text-slate-300">{sleepSummary(check)}{check.source === 'whoop' ? ' (WHOOP)' : ''}</p>}
       {r && <p className="text-xs text-slate-600 dark:text-slate-300">{r.hint}</p>}
       {r?.flags.length > 0 && (
         <ul className="text-xs text-slate-600 dark:text-slate-300 list-disc pl-5">
@@ -153,8 +156,12 @@ export default function MorningCheckView({ riderId, readOnly = false, initialDay
               <li key={c.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-700 dark:text-slate-200">
                 <span className="w-24 font-bold">{formatDate(new Date(`${c.check_date}T00:00:00`), { weekday: 'short', day: 'numeric', month: 'short' })}</span>
                 <MorningStatusChip r={readiness.get(c.check_date)} />
-                <span>RHR {c.resting_hr_bpm}{c.rmssd_ms != null ? ` · rMSSD ${Number(c.rmssd_ms)}` : ''}</span>
-                <span className="text-slate-500 dark:text-slate-400">S{c.sleep_score} L{c.legs_score} M{c.mood_score}{c.source === 'ble' ? ' · strap' : ''}</span>
+                <span>{c.resting_hr_bpm != null ? `RHR ${c.resting_hr_bpm}` : 'RHR –'}{c.rmssd_ms != null ? ` · rMSSD ${Number(c.rmssd_ms)}` : ''}</span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {needsScores(c) ? 'not rated' : `S${c.sleep_score} L${c.legs_score} M${c.mood_score}`}
+                  {c.sleep_duration_min != null ? ` · ${Math.floor(c.sleep_duration_min / 60)}:${String(c.sleep_duration_min % 60).padStart(2, '0')} h sleep` : ''}
+                  {SOURCE_LABELS[c.source] ? ` · ${SOURCE_LABELS[c.source]}` : ''}
+                </span>
                 {c.note && <span className="basis-full text-slate-500 dark:text-slate-400 break-words">{c.note}</span>}
                 {!readOnly && (
                   <button type="button" onClick={() => edit(c.check_date)} className="ml-auto px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-slate-700 hover:border-emerald-500">Edit</button>

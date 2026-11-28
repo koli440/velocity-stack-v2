@@ -7,6 +7,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { getRequestUser } from '../supabaseServer'
 import { getServiceClient } from './connections'
 import { runIntervalsSync } from './intervalsSync'
+import { runWhoopSync } from './whoopSync'
 import { loadStravaBudget } from './stravaBudget'
 import { pushPlannedForSync } from './syncPush'
 import { appOrigin } from './appUrl'
@@ -16,16 +17,18 @@ import {
   manualCooldownRemaining,
   shouldChain,
   PROVIDER_LABELS,
-  CHAIN_MIN_INTERVAL_S,
-  CRON_MIN_INTERVAL_S,
   MAX_CHAIN_DEPTH,
+  minIntervalFor,
 } from '../syncPlan'
 
 export const TIME_BUDGET_MS = 45000
 const CRON_BATCH = 10
 const COLUMNS =
   'id, provider, user_id, external_athlete_id, api_key, access_token, refresh_token, token_expires_at, backfill_days, status, last_synced_at, last_attempt_at, backfill_cursor, backfill_complete, backfill_imported'
-const CREDENTIAL_COLUMN = { intervals: 'api_key,access_token', strava: 'refresh_token', wahoo: 'refresh_token', garmin: 'refresh_token' }
+const CREDENTIAL_COLUMN = { intervals: 'api_key,access_token', strava: 'refresh_token', wahoo: 'refresh_token', garmin: 'refresh_token', whoop: 'refresh_token' }
+// WHOOP fills morning checks (no activities): its own runner, same claim / cooldown / result recording.
+const runProvider = (provider, service, rows, deps) => (provider === 'whoop' ? runWhoopSync(service, rows, deps) : runIntervalsSync(service, rows, deps))
+
 
 // Absolute /api/analyze URL on this deployment (a background job has no browser origin).
 export function makeAnalyzeFit(req) {
@@ -106,6 +109,9 @@ export async function handleSyncRequest(req, provider) {
     if (provider === 'garmin' && !(process.env.GARMIN_CLIENT_ID && process.env.GARMIN_CLIENT_SECRET)) {
       return NextResponse.json({ error: 'Garmin is not configured on this deployment.' }, { status: 503 })
     }
+    if (provider === 'whoop' && !(process.env.WHOOP_CLIENT_ID && process.env.WHOOP_CLIENT_SECRET)) {
+      return NextResponse.json({ error: 'WHOOP is not configured on this deployment.' }, { status: 503 })
+    }
     const credentialColumn = CREDENTIAL_COLUMN[provider]
     const deadline = Date.now() + TIME_BUDGET_MS
     const deps = { analyzeFit: makeAnalyzeFit(req), deadline }
@@ -134,9 +140,9 @@ export async function handleSyncRequest(req, provider) {
         .order('last_attempt_at', { ascending: true, nullsFirst: true })
         .limit(100)
       if (error) throw error
-      const minIntervalS = depth > 0 ? CHAIN_MIN_INTERVAL_S : CRON_MIN_INTERVAL_S
+      const minIntervalS = minIntervalFor(provider, { depth, userId: typeof body?.userId === 'string' ? body.userId : null })
       const due = await claim(service, pickDueConnections(data, { limit: CRON_BATCH, minIntervalS }))
-      const results = await runIntervalsSync(service, due, deps)
+      const results = await runProvider(provider, service, due, deps)
       const chained = await finishRun({
         req, service, provider, results, budget, depth, token,
         body: typeof body?.userId === 'string' ? { userId: body.userId } : {},
@@ -176,7 +182,7 @@ export async function handleSyncRequest(req, provider) {
       const planned = await pushPlannedForSync({ service, provider, userId: user.id, until: Date.now() + 20000 })
       return NextResponse.json({ error: 'A sync is already running.', ...(planned ? { planned } : {}) }, { status: 429 })
     }
-    const results = await runIntervalsSync(service, [claimed], deps)
+    const results = await runProvider(provider, service, [claimed], deps)
     const [result] = results
     // Continue a long backfill in the background so "Sync now" starts it instead of doing one slice.
     const cronToken = results[0]?.more ? await getSetting(service, 'cron_token') : null

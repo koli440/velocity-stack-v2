@@ -50,6 +50,8 @@ export function isConnected(conn) {
 }
 
 export const STALE_SYNC_MINUTES = 60
+// WHOOP is driven by webhooks plus a 3-hourly re-read per rider, so a few hours without a sync are normal.
+export const STALE_SYNC_MINUTES_BY_PROVIDER = { whoop: 6 * 60 }
 
 /**
  * Sync-health indicator for a connected row: { level: 'ok'|'warn'|'error', text } or null when not connected.
@@ -61,6 +63,6 @@ export function syncHealth(conn, now = new Date()) {
   if (!conn.last_synced_at) return { level: 'warn', text: 'Waiting for the first sync' }
   const ageMin = (now.getTime() - new Date(conn.last_synced_at).getTime()) / 60000
   if (Number.isNaN(ageMin)) return { level: 'warn', text: 'Waiting for the first sync' }
-  if (ageMin > STALE_SYNC_MINUTES) return { level: 'warn', text: 'Sync looks delayed' }
+  if (ageMin > (STALE_SYNC_MINUTES_BY_PROVIDER[conn.provider] ?? STALE_SYNC_MINUTES)) return { level: 'warn', text: 'Sync looks delayed' }
   return { level: 'ok', text: 'Syncing normally' }
 }
