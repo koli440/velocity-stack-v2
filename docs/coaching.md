@@ -79,7 +79,7 @@ Context is URL based, never stored (`src/lib/coachContext.js` parses/builds the 
 - `app/coach/[riderId]/layout.js` checks `get_athlete_profile` (which only answers for an active coach), shows the
   persistent banner "Coaching: <Name> - Exit"; anyone else sees "not coaching". There is no in-page tab bar: the athlete pages live in the menu.
 - The top-right user menu has a "Viewing as" section (Me + athletes, only when the user has athletes).
-- In athlete context (`/coach/<id>/...`) the sidebar/mobile drawer shows ONLY the athlete menu (`buildAthleteTree` in `coachContext.js`): "Viewing <name>" header, Overview, Training (Activities, Calendar, Fitness, Templates), Personal Bests, Physiology, Lab (features under Tests / Analysis / Data labels), Notes with the coach module, Messages and "Coach dashboard". Messages opens `/coach/<id>/chat` (the shared `ChatThread` with the coaching relationship id), so the coach stays in the athlete context; the unread badge is that athlete's thread. The mobile bottom bar shows Overview, Activities, Calendar, Messages and Menu. The coach's own pages are hidden: telemetry,
+- In athlete context (`/coach/<id>/...`) the sidebar/mobile drawer shows ONLY the athlete menu (`buildAthleteTree` in `coachContext.js`): "Viewing <name>" header, Overview, Training (Activities, Calendar, Fitness, Morning check, Templates), Personal Bests, Physiology, Lab (features under Tests / Analysis / Data labels), Notes with the coach module, Messages and "Coach dashboard". Messages opens `/coach/<id>/chat` (the shared `ChatThread` with the coaching relationship id), so the coach stays in the athlete context; the unread badge is that athlete's thread. The mobile bottom bar shows Overview, Activities, Calendar, Messages and Menu. The coach's own pages are hidden: telemetry,
   tools, About/Feedback, own settings, search, Add/Sync, notifications bell, footer links, admin link (`chromeVisibility`).
   Leaving is always explicit: banner "Exit" / "Coach dashboard", and the user menu "Viewing as" (Me / athletes / Coach dashboard).
   In-page links of reused components (calendar chips, activity detail back link, template runs, curve tooltips) keep the
@@ -173,6 +173,12 @@ Short day notes on a rider's calendar - e.g. "can train Tue/Thu evenings", "ill"
   with the activities. Works for bot athletes. Planned workouts (step 4b) share the day cell as `events` of kind `planned`.
 - Pure logic and the data helpers: `src/lib/calendarNotes.js` (tests in `src/lib/__tests__/calendarNotes.test.js`).
 
+
+## Morning checks (`20270194000000_morning_checks.sql`)
+
+The rider's daily readiness check (resting HR, HRV, sleep / legs / mood, docs/morning-check.md). Same sharing as
+calendar notes but **read-only for the coach**: the rider reads and writes, the ACTIVE coach (`is_coach_of`) only
+reads (calendar status chip, `/coach/<id>/morning-check`, `list_morning_checks` with `athlete_id`). Nobody else.
 
 ## Calendar races (step 4c, `20261210000000_calendar_races.sql`)
 

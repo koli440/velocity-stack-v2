@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { contextualHref, parseCoachPath } from '../lib/coachContext'
+import { contextualHref, parseCoachPath, athletePath } from '../lib/coachContext'
 import { withReturnTo } from '../lib/returnTo'
 import Icon from './ActivityIcons'
 import { PLANNED_STATUS_ICONS, PUSH_STATE_ICONS, CALENDAR_ICONS } from '../lib/calendarIcons'
@@ -56,6 +56,9 @@ import { isShownOnMobile, isEmptyDay } from '../lib/calendarMobileDays'
 import { dayTimeLabel } from '../lib/calendarDayTime'
 import { addLoadToRows, completedEventLoad, unscoredReason, UNSCORED_REASONS, overPlan, monthTotals } from '../lib/calendarLoad'
 import { fetchNotesInRange, createNote, updateNote, deleteNote, noteProfileIds } from '../lib/calendarNotes'
+import { fetchMorningChecks } from '../lib/morningCheck'
+import { readinessByDay, addDaysKey, LOOKBACK_DAYS } from '../lib/morningReadiness'
+import MorningStatusChip from './MorningStatusChip'
 import {
   buildMonthGrid,
   buildCalendarRows,
@@ -76,6 +79,8 @@ const defaultFetchEvents = (args) => fetchActivitiesInRange(supabase, args)
 const defaultFetchNotes = (args) => fetchNotesInRange(supabase, args)
 const defaultFetchPlanned = (args) => fetchPlannedInRange(supabase, args)
 const defaultFetchRaces = (args) => fetchRacesInRange(supabase, args)
+// Morning checks of the grid plus the lookback the baseline needs (RLS: rider, active coach read-only).
+const defaultFetchMorning = ({ riderId, startDay, endDay }) => fetchMorningChecks(supabase, { riderId, from: addDaysKey(startDay, -LOOKBACK_DAYS), to: endDay })
 
 const DISCIPLINE_ICON = { track: 'velodrome', ride: 'bike', gym: 'flame', run: 'run', swim: 'swim' }
 
@@ -495,7 +500,7 @@ function WeekSummary({ summary }) {
  */
 const EMPTY = []
 
-export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = defaultFetchEvents, fetchNotes = defaultFetchNotes, fetchPlanned = defaultFetchPlanned, fetchRaces = defaultFetchRaces }) {
+export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = defaultFetchEvents, fetchNotes = defaultFetchNotes, fetchPlanned = defaultFetchPlanned, fetchRaces = defaultFetchRaces, fetchMorning = defaultFetchMorning }) {
   const [sessionUserId, setSessionUserId] = useState(null)
   const riderId = riderIdProp || sessionUserId
 
@@ -534,6 +539,7 @@ export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = d
   const [pushRows, setPushRows] = useState(new Map())
   const [pushTick, setPushTick] = useState(0)
   const [planGuide, setPlanGuide] = useState(null)
+  const [morning, setMorning] = useState([])
 
   const { start, end, startISO, endISO } = useMemo(() => monthRange(anchor), [anchor])
 
@@ -556,6 +562,8 @@ export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = d
     setNotes(noteRows || [])
     setPlanned(plannedRows || [])
     setRaces(raceRows || [])
+    // Morning checks never block the calendar: a failed load just shows no status chips.
+    fetchMorning(range).then(({ data: m }) => setMorning(m || [])).catch(() => setMorning([]))
     // Run results of linked activities (RLS: rider and the rider's active coach).
     const linkedIds = (plannedRows || []).map((w) => w.activity_id).filter(Boolean)
     if (linkedIds.length) {
@@ -568,7 +576,7 @@ export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = d
       setRuns(runRows || [])
     } else setRuns([])
     setLoading(false)
-  }, [riderId, fetchEvents, fetchNotes, fetchPlanned, fetchRaces, start, end, startISO, endISO])
+  }, [riderId, fetchEvents, fetchNotes, fetchPlanned, fetchRaces, fetchMorning, start, end, startISO, endISO])
 
   useEffect(() => {
     let cancelled = false
@@ -617,6 +625,9 @@ export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = d
   }, [anchor, events, notes, races, planned, pushRows, todayKey, loadContext, includeGym])
   const raceForms = useRaceForms(riderId, races, { coach: Boolean(riderIdProp && riderIdProp !== sessionUserId), loadContext })
   const raceByActivity = useMemo(() => racesByActivity(races), [races])
+  const readiness = useMemo(() => readinessByDay(morning), [morning])
+  const coachView = Boolean(riderIdProp && sessionUserId && riderIdProp !== sessionUserId)
+  const morningHref = (key) => (coachView ? athletePath(riderId, `/morning-check?date=${key}`) : `/morning-check?date=${key}`)
 
   // Intervals.icu push status of the visible workouts (RLS: rider + active coach; empty for everyone else).
   useEffect(() => {
@@ -793,6 +804,17 @@ export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = d
                       <span className="hidden lg:inline">{cell.date.getDate()}</span>
                     </span>
                     <span className="flex items-center">
+                    {cell.isToday && !coachView && !readiness.has(cell.key) && (
+                      <Link
+                        href={morningHref(cell.key)}
+                        aria-label="Log this morning's check"
+                        title="Morning check"
+                        data-testid="calendar-morning-add"
+                        className="px-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-amber-600"
+                      >
+                        <Icon name="sun" size={14} />
+                      </Link>
+                    )}
                     <button
                       type="button"
                       aria-label={`Plan workout on ${formatDate(cell.date, { day: 'numeric', month: 'long' })}`}
@@ -826,6 +848,11 @@ export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = d
                     const hint = dayHint(guidance, ci)
                     return hint && <span className={`text-[10px] font-bold uppercase tracking-wide ${HINT_STYLES[hint.code]}`} data-testid="plan-day-hint" title="Plan day shape">Plan: {hint.label}</span>
                   })()}
+                  {readiness.has(cell.key) && (
+                    <Link href={morningHref(cell.key)} className="self-start max-w-full" data-testid="calendar-morning">
+                      <MorningStatusChip r={readiness.get(cell.key)} compact />
+                    </Link>
+                  )}
                   {cell.notes.map((n) => <NoteChip key={n.id} note={n} onOpen={(note) => setDialog({ day: cell.date, note })} />)}
                   {cell.races.map((r) => <RaceChip key={r.id} race={r} form={raceForms.get(r.id)} onOpen={(race) => setRdialog({ day: cell.date, race })} />)}
                   {cell.events.map((e) => (e.kind === 'planned'

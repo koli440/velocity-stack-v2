@@ -82,7 +82,7 @@ test('every tool has a known scope and an object input schema', () => {
 test('tools/list only shows tools the token has scopes for', () => {
   const names = (scopes, caps) => listTools(scopes, caps).map((t) => t.name)
   assert.deepEqual(names(['activities:write']), [])
-  assert.deepEqual(names(['plans:read']), ['list_planned_workouts', 'list_races', 'list_notes'])
+  assert.deepEqual(names(['plans:read']), ['list_planned_workouts', 'list_races', 'list_notes', 'list_morning_checks'])
   for (const n of ['create_race', 'update_race', 'delete_race', 'create_note', 'update_note', 'delete_note']) {
     assert.ok(names(['plans:write']).includes(n), n)
     assert.ok(!names(['plans:read']).includes(n), n)

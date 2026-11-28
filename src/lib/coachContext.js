@@ -14,6 +14,7 @@ export const ATHLETE_PAGES = Object.freeze([
   { key: 'activities', label: 'Activities', sub: '/activities' },
   { key: 'calendar', label: 'Calendar', sub: '/calendar' },
   { key: 'fitness', label: 'Fitness', sub: '/fitness' },
+  { key: 'morning-check', label: 'Morning check', sub: '/morning-check' },
   { key: 'pb-vault', label: 'Personal Bests', sub: '/pb-vault' },
   { key: 'templates', label: 'Templates', sub: '/templates' },
   { key: 'physiology', label: 'Physiology', sub: '/physiology' },
@@ -53,7 +54,7 @@ export const athleteChatPath = (riderId) => athletePath(riderId, '/chat')
 
 /**
  * Menu tree of the athlete context (same accordion rules as the main menu): a "Viewing <name>" header, Overview,
- * Training (Activities, Calendar, Fitness, Templates), Personal Bests, Physiology, Lab (features under section labels),
+ * Training (Activities, Calendar, Fitness, Morning check, Templates), Personal Bests, Physiology, Lab (features under section labels),
  * Notes (coach module), Planner (macro planner flag), Messages with this athlete (unread badge of that thread) and the way back to the dashboard.
  */
 export function buildAthleteTree(riderId, athleteName, moduleEnabled = false, threads = [], plannerEnabled = false) {
@@ -65,7 +66,7 @@ export function buildAthleteTree(riderId, athleteName, moduleEnabled = false, th
     leaf('overview', 'Overview', 'home', ''),
     {
       key: 'training', type: 'group', label: 'Training', icon: 'calendar', matches: [],
-      children: [sub('activities', 'Activities', '/activities'), sub('calendar', 'Calendar', '/calendar'), sub('fitness', 'Fitness', '/fitness'), sub('templates', 'Templates', '/templates')],
+      children: [sub('activities', 'Activities', '/activities'), sub('calendar', 'Calendar', '/calendar'), sub('fitness', 'Fitness', '/fitness'), sub('morning-check', 'Morning check', '/morning-check'), sub('templates', 'Templates', '/templates')],
     },
     leaf('pb-vault', 'Personal Bests', 'trophy', '/pb-vault'),
     leaf('physiology', 'Physiology', 'settings', '/physiology'),
@@ -194,7 +195,7 @@ export function describeCoachEdit(edit, coachName) {
 // Athlete pages whose data queries only need the rider id (access is enforced by RLS), so they can
 // start loading while the layout still verifies the coaching relationship. Pages that need the
 // athlete profile itself (overview, physiology) wait for it.
-const EAGER_SUBPATHS = Object.freeze(['/activities', '/calendar', '/fitness', '/pb-vault', '/templates'])
+const EAGER_SUBPATHS = Object.freeze(['/activities', '/calendar', '/fitness', '/morning-check', '/pb-vault', '/templates'])
 
 export function rendersBeforeAthleteLoaded(subPath) {
   const p = String(subPath || '').replace(/\/+$/, '')

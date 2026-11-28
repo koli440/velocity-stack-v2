@@ -37,7 +37,8 @@ to every Velocity Stack user without a custom connector. What it needs from us:
 - **Reviewer access:** a test account with a populated history (activities with power and HR, planned workouts, FTP,
   zones, a race), plus confirmation that every tool was run.
 - **Tool rules** (checked by `mcpDirectory.test.js`): every tool has a title; read tools `readOnlyHint: true`; every tool
-  that changes stored data (`create/update/move/skip/delete_planned_workout`, `run_template`) `destructiveHint: true`,
+  that changes stored data (`create/update/move/skip/delete_planned_workout`, races, notes, morning checks,
+  `update_athlete_thresholds`, `run_template`) `destructiveHint: true`,
   so Claude asks before calling it; names <= 64 characters; no catch-all tool.
 
 ## Claude Code and other CIMD clients
@@ -94,13 +95,14 @@ client's version is echoed when supported). Methods: `initialize`, `ping`, `tool
 | Scope | Consent label | Tools |
 | --- | --- | --- |
 | `profile:read` | Read your FTP, weight and units | `get_athlete` |
-| `plans:read` | Read the planned workouts, races and notes in your calendar (and your training plan) | `list_planned_workouts`, `get_macro_plan`, `list_races`, `list_notes` |
-| `plans:write` | Plan, edit, move, skip and delete workouts, and add, edit and delete races and notes in your calendar | `create_planned_workout`, `update_planned_workout`, `move_planned_workout`, `skip_planned_workout`, `delete_planned_workout`, `create_race`, `update_race`, `delete_race`, `create_note`, `update_note`, `delete_note` |
+| `plans:read` | Read the planned workouts, races, notes and morning checks in your calendar (and your training plan) | `list_planned_workouts`, `get_macro_plan`, `list_races`, `list_notes`, `list_morning_checks` |
+| `plans:write` | Plan, edit, move, skip and delete workouts, add, edit and delete races and notes, log your morning checks, and update your FTP, thresholds and weight | `create_planned_workout`, `update_planned_workout`, `move_planned_workout`, `skip_planned_workout`, `delete_planned_workout`, `create_race`, `update_race`, `delete_race`, `create_note`, `update_note`, `delete_note`, `create_morning_check`, `update_morning_check`, `update_athlete_thresholds` |
 | `activities:read` | Read your activities, fitness and analysis results, and run your analysis templates on them | `list_activities`, `get_activity`, `list_templates`, `run_template`, `get_fitness` |
 
 Races and notes are part of the calendar, so they use the calendar scopes `plans:read` / `plans:write` instead of
 new scopes: existing connections keep working without re-registering the app or reconnecting (only the consent
-labels were extended).
+labels were extended). Morning checks (shown in the calendar) and the threshold update follow the same rule: they
+use `plans:read` / `plans:write` and the consent labels say so; no new scope, no reconnect.
 
 Defined in `src/lib/partnerScopes.js` (the `/developers` form and the consent page use them); `developer_apps.scopes`
 needs no schema change.
@@ -136,6 +138,25 @@ short messages (never internals).
 - `create_note(date, text, title?, athlete_id?)` - the app's notes have a title (<= 80, shown in the calendar cell)
   and a text (<= 1000): without `title` the first line of `text` is the title (cut at 80) and the full text is kept
   when it is longer. `update_note(id, date?, title?, text?)`, `delete_note(id)`. Validated with `validateNote`.
+- `list_morning_checks(from, to, athlete_id?)` - morning readiness checks (docs/morning-check.md): id, date,
+  measured_at, resting HR, rMSSD, ln rMSSD, sleep / legs / mood, note, source and per day `status`
+  (`building|normal|easy|recovery`), `status_label`, `flags` ({ code, label }), `hrv_7d_ln`, `hrv_7d_vs_normal`,
+  `rhr_vs_baseline_bpm`; plus `baseline` as of the last day (entries, needed 14, normal ln range, RHR), the status
+  labels, the rules and a "guidance, not a verdict" note. The wrapper reads 70 days before `from` so the baseline and
+  the multi-day rules are the same as in the app (`readinessByDay`); only the asked range is returned. Coaches may
+  pass `athlete_id` (read-only).
+- `create_morning_check(date, resting_hr_bpm, sleep, legs, mood, rmssd_ms?, note?, measured_at?)` and
+  `update_morning_check(id, date?, ..., rmssd_ms: null clears)` - own account only (a coach never writes an athlete's
+  checks); validated with the app's `validateMorningCheck` (RHR 25-150, rMSSD 1-300, scores 1-5, note <= 500, no
+  future day). One check per day: create on a day that has one fails with "A morning check already exists for this
+  day" (use update).
+- `update_athlete_thresholds(effective_from?, ftp_w?, lt1_power_w?, lt1_hr_bpm?, lt2_power_w?, lt2_hr_bpm?,
+  weight_kg?, athlete_id?)` - writes the effective-dated history like the app's Physiology page (default day today,
+  no future day): FTP with `validateFtpEntry`, weight with `validateWeightEntry`, LT values merged into the LT entry
+  valid on that day and validated with `validateLtEntry` (ranges, LT1 < LT2). An entry on the same day is replaced
+  (`replaced_entries_on_that_day`); returns `previous` and `now`. Coaches pass `athlete_id` (active relationship; the
+  coach-edit stamps and audit apply as in the app). The existing history triggers re-snapshot activities and sync
+  the profile FTP.
 - `list_activities(from, to, limit <= 100)` - newest first, compact summary with the linked planned workout.
   Day bounds are UTC.
 - `get_activity(id, split_minutes = 5)` - summary, power / HR peaks (activity curves), time in power zones (the
@@ -181,6 +202,15 @@ explicitly (`rider_id = user OR is_coach_of(rider_id)`; unknown or foreign ids g
 violations become "Invalid race values" / "Invalid note values". Service role only. Harness:
 `scripts/db-harness/mcp-races-notes-adversarial.mjs`.
 
+Morning checks and thresholds (`20270194000000_morning_checks.sql`): `mcp_morning_checks_list` (plans:read,
+`mcp_resolve_rider`, so a coach can read an athlete), `mcp_morning_check_create` / `mcp_morning_check_update`
+(plans:write, `mcp_token_user`: the token user's own rows only, "Morning check not found" otherwise; only the input
+columns; constraint and cast errors become "Invalid morning check values"), `mcp_thresholds_at` (entries valid on a
+day, for the merge) and `mcp_thresholds_update` (plans:write, own or coached athlete; upserts `ftp_history`,
+`lactate_threshold_history`, `weight_history` on `(user_id, effective_from)` acting as the token user, so
+`stamp_history_row`, the coach-edit audit and the re-snapshot triggers run; re-checks LT1 < LT2; errors become
+"Invalid threshold values"). Service role only. Harness: `scripts/db-harness/morning-checks-adversarial.mjs`.
+
 Own-account reads (activities, curves, template runs, thresholds, fitness) use the service client and filter every
 query by the token's user id explicitly, like `/api/v1`.
 
@@ -188,6 +218,7 @@ query by the token's user id explicitly, like `/api/v1`.
 
 `src/lib/__tests__/mcpDirectory.test.js`: loopback port matching, CIMD validation / fetch limits / first-use
 creation / refresh / suspension, the Claude Code sign-in end to end, tool annotations, per-rider limit, `/claude` page.
+`src/lib/__tests__/mcpMorningCheck.test.js`: morning-check and threshold tools (lookback, status, validation, merge).
 `src/lib/__tests__/mcp.test.js`: JSON-RPC handling, planned load = calendar TL (watt-band examples), race and note
 tools, version negotiation, scope filtering and refusal, input
 validation, data-call mapping, error mapping, discovery documents, output views and the migration's grants.
