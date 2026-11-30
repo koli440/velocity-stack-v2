@@ -16,6 +16,7 @@ import CalendarRaceDialog from './CalendarRaceDialog'
 import RaceBadge from './RaceBadge'
 import { useRaceForms } from './useRaceForms'
 import PlannedWorkoutDialog, { STATUS_STYLES } from './PlannedWorkoutDialog'
+import ZwiftBulkExport from './ZwiftBulkExport'
 import { fetchPushRows } from '../lib/plannedPushClient'
 import { pushState, PUSH_STATE_LABELS } from '../lib/intervalsWorkout'
 import {
@@ -760,8 +761,10 @@ export default function ActivityCalendar({ riderId: riderIdProp, fetchEvents = d
           <button aria-label="Next" className={`${btn} min-h-[44px] min-w-[44px] lg:min-h-0 lg:min-w-0`} onClick={() => goToMonth(shiftMonth(anchor, 1), false)}>›</button>
         </div>
         <h2 className="min-w-0 truncate text-base font-extrabold text-slate-900 dark:text-white capitalize">{title}</h2>
-        <button className={`${btn} min-h-[44px] lg:hidden`} onClick={() => goToMonth(startOfDay(new Date()), true)}>Today</button>
-        <span className="hidden lg:block w-[7.5rem]" aria-hidden />
+        <div className="flex items-center justify-end gap-1.5 lg:w-[7.5rem]">
+          <button className={`${btn} min-h-[44px] lg:hidden`} onClick={() => goToMonth(startOfDay(new Date()), true)}>Today</button>
+          <ZwiftBulkExport riderId={riderId} loadContext={loadContext} className="min-h-[44px] lg:min-h-0" />
+        </div>
       </div>
       <MonthSummary rows={rows} />
       <div className="hidden lg:grid grid-cols-[repeat(7,minmax(0,1fr))_9rem] gap-1.5 text-[10px] uppercase tracking-widest font-bold text-slate-400">
