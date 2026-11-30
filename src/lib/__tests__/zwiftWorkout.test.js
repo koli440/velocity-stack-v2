@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildPowerBasis } from '../pushPower.js'
-import { buildZwiftWorkout, zwiftFileName, xmlEscape, normalizeZwiftMode } from '../zwiftWorkout.js'
+import { buildZwiftWorkout, buildZwiftBundle, canExportToZwift, zwiftFileName, xmlEscape, normalizeZwiftMode } from '../zwiftWorkout.js'
 
 const basis = buildPowerBasis({ ftp: 300, lt: { lt1Power: 220, lt2Power: 290 } })
 const wk = (dsl, over = {}) => ({ id: 'w1', workout_date: '2026-12-02', discipline: 'ride', title: 'Threshold', description: '', structure_dsl: dsl, structure_manifest: null, ...over })
@@ -61,4 +61,20 @@ test('text is escaped and file names are safe', () => {
   assert.equal(zwiftFileName({ workout_date: '2026-12-02', title: 'VO2: 5x3/3' }), '2026-12-02 VO2 5x3 3.zwo')
   assert.equal(xmlEscape('a\u0001b'), 'ab')
   assert.equal(normalizeZwiftMode('nope'), 'pct_ftp')
+})
+
+test('bulk export skips skipped, gym and unstructured workouts and keeps same-named files apart', () => {
+  const bundle = { ftpHistory: [{ effective_from: '2026-01-01', ftp_w: 300 }], ltHistory: [], zoneHistory: [] }
+  const list = [
+    wk('work 10min @ 90%FTP', { id: 'a' }),
+    wk('work 5min @ 100%FTP', { id: 'b' }),
+    wk('work 5min @ 100%FTP', { id: 'c', status: 'skipped' }),
+    wk('', { id: 'd' }),
+    wk('work 5min @ 100%FTP', { id: 'e', discipline: 'gym' }),
+  ]
+  const r = buildZwiftBundle(list, { bundle, mode: 'watts' })
+  assert.deepEqual(r.files.map((f) => f.name), ['2026-12-02 Threshold.zwo', '2026-12-02 Threshold (2).zwo'])
+  assert.match(r.files[0].xml, /<ftpOverride>300<\/ftpOverride>/)
+  assert.equal(r.skipped.length, 0)
+  assert.equal(canExportToZwift(list[3]), false)
 })

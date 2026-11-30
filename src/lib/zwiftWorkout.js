@@ -20,8 +20,8 @@
 //  - Distance steps cannot be timed for a bike workout in Zwift: left out with a warning.
 //  - Workouts without steps (free text, fixed track patterns) cannot be exported.
 
-import { bandToWatts, basisFromFtp, MISSING_POWER_NOTE } from './pushPower.js'
-import { parseStructure } from './plannedWorkouts.js'
+import { bandToWatts, basisFromFtp, buildPowerBasis, MISSING_POWER_NOTE } from './pushPower.js'
+import { parseStructure, loadContextAt } from './plannedWorkouts.js'
 
 export const ZWIFT_EXPORT_MODES = Object.freeze(['pct_ftp', 'watts'])
 export const DEFAULT_ZWIFT_EXPORT_MODE = 'pct_ftp'
@@ -174,4 +174,43 @@ export function buildZwiftWorkout(workout, { basis = null, ftp = null, mode = DE
   if (m === 'watts') lines.push(`    <ftpOverride>${ctx.basis.ftp}</ftpOverride>`)
   lines.push('    <tags>', '        <tag name="VelocityStack"/>', '    </tags>', '    <workout>', ...els.map(renderElement), '    </workout>', '</workout_file>', '')
   return { xml: lines.join('\n'), fileName, seconds: els.reduce((s, e) => s + elementSeconds(e), 0), warnings: [...warnings], error: null }
+}
+
+/** Power basis of the rider on `day` from the calendar's load-context bundle ({ ftpHistory, ltHistory, zoneHistory }). */
+export function zwiftBasisAt(bundle, day) {
+  const c = loadContextAt(bundle, day)
+  return buildPowerBasis({ ftp: c?.ftp ?? null, lt: c?.lt ?? null, pcts: c?.zonePcts ?? null })
+}
+
+/** Whether a planned workout has something to export (ride/track with steps); cheap check for showing the button. */
+export function canExportToZwift(workout) {
+  if (!workout || (workout.discipline && !ZWIFT_DISCIPLINES.includes(workout.discipline))) return false
+  return Boolean(String(workout.structure_dsl ?? '').trim() || workout.structure_manifest?.steps?.length)
+}
+
+/**
+ * Bulk export: the files of every exportable, not skipped workout, plus what was left out and why.
+ * File names are made unique ("… (2).zwo") so two workouts with the same title on one day both survive.
+ * @returns {{ files: { name: string, xml: string }[], skipped: { workout: object, reason: string }[], warnings: string[] }}
+ */
+export function buildZwiftBundle(workouts, { bundle = null, mode = DEFAULT_ZWIFT_EXPORT_MODE } = {}) {
+  const files = []
+  const skipped = []
+  const warnings = new Set()
+  const used = new Set()
+  for (const w of workouts || []) {
+    if (w.status === 'skipped') continue
+    if (!canExportToZwift(w)) continue
+    const r = buildZwiftWorkout(w, { basis: zwiftBasisAt(bundle, w.workout_date), mode })
+    if (r.error) {
+      skipped.push({ workout: w, reason: r.error })
+      continue
+    }
+    r.warnings.forEach((x) => warnings.add(x))
+    let name = r.fileName
+    for (let i = 2; used.has(name.toLowerCase()); i++) name = r.fileName.replace(/\.zwo$/, ` (${i}).zwo`)
+    used.add(name.toLowerCase())
+    files.push({ name, xml: r.xml })
+  }
+  return { files, skipped, warnings: [...warnings] }
 }

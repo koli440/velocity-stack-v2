@@ -8,6 +8,7 @@ import WorkoutPreviewChart from './WorkoutPreviewChart'
 import { ftpAt } from '../lib/ftpHistory'
 import PlannedTemplatePicker from './PlannedTemplatePicker'
 import PlannedPushControls from './PlannedPushControls'
+import ZwiftExportControls from './ZwiftExportControls'
 import { DSL_GUIDE_PATH } from '../lib/dslGuide'
 import {
   PLANNED_DESCRIPTION_MAX,
@@ -304,6 +305,7 @@ export default function PlannedWorkoutDialog({
         {workout && <PlannedPushControls workout={workout} onChanged={actions.pushChanged} />}
         {workout && <PlannedPushControls workout={workout} onChanged={actions.pushChanged} provider="wahoo" />}
         {workout && <PlannedPushControls workout={workout} onChanged={actions.pushChanged} provider="garmin" />}
+        {workout && <ZwiftExportControls workout={workout} loadContext={loadContext} />}
 
         <p className="text-[11px] text-slate-400">Only you and your active coach can see planned workouts. The structure is a copy taken when planned.</p>
         {error && <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 p-2 text-xs font-semibold text-rose-500" role="alert">{error}</div>}
