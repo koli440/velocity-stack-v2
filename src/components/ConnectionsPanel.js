@@ -387,7 +387,7 @@ export function IntervalsCard({ userId }) {
         {showSummary ? (
           <div className="space-y-2">
             <p className="text-[11px] text-slate-500 dark:text-slate-300">
-              {cfg.accountLabel || 'Athlete'} {conn.external_athlete_id || '—'} · Last sync:{' '}
+              Athlete {conn.external_athlete_id || '—'} · Last sync:{' '}
               {conn.last_synced_at ? new Date(conn.last_synced_at).toLocaleString() : 'never'}
             </p>
             <HealthLine conn={conn} />
