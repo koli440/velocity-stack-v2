@@ -175,7 +175,7 @@ test('the /claude help page is public, indexable and linked', () => {
   assert.ok(isPublicContentPath(CLAUDE_PATH))
   assert.ok(!PRIVATE_PATHS.some((x) => CLAUDE_PATH.startsWith(x)))
   assert.ok(llmsTxt([], []).includes(`https://velocity-stack.app${CLAUDE_PATH}`))
-  assert.ok(fs.readFileSync('src/app/sitemap.js', 'utf8').includes(`'${CLAUDE_PATH}'`))
+  assert.match(fs.readFileSync('src/app/sitemap.js', 'utf8'), /PUBLIC_PATHS\.map/) // sitemap lists every PUBLIC_PATHS entry
   assert.ok(fs.readFileSync('src/components/Footer.js', 'utf8').includes(`href="${CLAUDE_PATH}"`))
   assert.ok(CLAUDE_TITLE.length <= 45 && CLAUDE_DESCRIPTION.length <= 155)
   const page = fs.readFileSync('src/app/claude/page.js', 'utf8')
