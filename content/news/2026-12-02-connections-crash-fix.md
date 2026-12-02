@@ -1,5 +1,5 @@
 ---
-id: 2026-12-02-connections-page-fix
+id: 2026-12-02-connections-crash-fix
 date: 2026-12-02
 title: Connections page fixed
 link: /connections
