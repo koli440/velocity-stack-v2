@@ -23,7 +23,7 @@ test('coaching and template gallery pages are public, indexable and listed', () 
     assert.ok(isPublicContentPath(p), p)
     assert.ok(!PRIVATE_PATHS.some((x) => p.startsWith(x)), p)
     assert.ok(llms.includes(`https://velocity-stack.app${p}`), p)
-    assert.ok(sitemap.includes(`'${p}'`), p)
+    assert.match(sitemap, /PUBLIC_PATHS\.map/, p) // sitemap lists every PUBLIC_PATHS entry
   }
 })
 

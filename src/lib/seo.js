@@ -47,31 +47,48 @@ export const publicPage = (path, title, description) => ({
   openGraph: { type: 'website', siteName: SITE_NAME, title, description, url: path },
 })
 
+// Signed-in app areas, auth flows and APIs: kept out of crawlers' way so the crawl budget goes to public pages.
+// A trailing `$` matches that exact path only (e.g. /coach but not /coaching).
 export const PRIVATE_PATHS = [
   '/api/',
   '/admin/',
   '/settings',
   '/connections',
   '/auth/',
+  '/oauth/',
   '/login',
   '/register',
   '/forgot-password',
   '/reset-password',
-  '/activities/',
+  '/activities',
   '/aero-lab',
   '/calendar',
+  '/chat',
+  '/coach$',
   '/coach/',
   '/c/',
-  '/lab/report/',
+  '/developers$',
+  '/gym/',
+  '/lab',
   '/morning-check',
   '/coaches',
   '/feedback',
   '/fitness',
+  '/payments',
   '/pb-vault',
-  '/recap/20',
+  '/recap/',
   '/report-bug',
   '/riders',
   '/templates',
+  '/training-plan',
 ]
+
+// No public page takes query parameters, so every `?…` URL (Next.js `_rsc` prefetches, `?scope=`, `?next=`,
+// utm/ref tags) is a duplicate of a page crawlers already know.
+export const DISALLOWED_PATTERNS = ['/*?']
+
+// Exceptions to DISALLOWED_PATTERNS (longer rules win): page assets crawlers need to render pages and
+// Next.js social-card images, whose URLs carry a cache-busting `?<hash>`.
+export const CRAWLABLE_ASSETS = ['/_next/static/', '/_next/image', '/*opengraph-image', '/*twitter-image']
 
 export const PUBLIC_PATHS = ['/', '/how-it-works', '/about', '/dsl-guide', '/whats-new', '/blog', '/velodromes', '/import-help', '/import', '/import/strava', '/import/garmin', '/import/fit', '/gears', '/pursuit', '/track', '/coaching', '/analysis-templates', '/claude', '/privacy', '/terms']
