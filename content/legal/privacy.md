@@ -1,14 +1,14 @@
 ---
 title: Privacy Policy
 description: How VelocityStack collects, uses, shares and protects your data, including activity, location and health-related data, and your rights.
-updated: 2026-11-16
+updated: 2026-12-03
 ---
 This Privacy Policy explains what personal data VelocityStack ("we", "us", "the Service", at velocity-stack.app) collects, why, who sees it, and what rights you have. Please also read our [Terms of Service](/terms).
 
 **Draft notice:** this text describes how the Service works today. It is a draft prepared for the operator and is not legal advice; it should be reviewed before being relied on.
 
 ## 1. Who is responsible
-The controller of your personal data is **Jan Kolář**, an individual based in the Czech Republic, who operates VelocityStack. Contact for all privacy questions and requests: **koli440@gmail.com**.
+The controller of your personal data is **Jan Kolář**, an individual based in the Czech Republic, who operates VelocityStack. Contact for all privacy questions and requests: **info@velocity-stack.app**.
 
 ## 2. Data we collect
 **Account data**
@@ -89,7 +89,7 @@ Our providers may process data outside your country, including outside the Europ
 - We keep your data for as long as your account exists.
 - **Onboarding answers** are kept until you delete or withdraw them or delete your account; withdrawing removes the coach's access immediately.
 - **Disconnecting an integration** deletes its tokens or key immediately (for Garmin it also removes our registration at Garmin and any queued, not yet imported activity notifications). Activities already imported from Garmin remain in your account until you delete them in the app or ask us to delete your account; you can access and download them in the app, correct them where editable, or ask us by email for a copy. **Individual items** such as rides, templates, notes, races and your profile photo can be deleted by you in the app.
-- **Deleting your account:** the app does not currently have a self-service "delete account" button. To delete your account and the associated data (activities, files, settings and relationships), email **koli440@gmail.com** from your account address. We will delete the account and its data within 30 days and confirm to you. Backups held by our providers are overwritten in their normal cycle.
+- **Deleting your account:** the app does not currently have a self-service "delete account" button. To delete your account and the associated data (activities, files, settings and relationships), email **info@velocity-stack.app** from your account address. We will delete the account and its data within 30 days and confirm to you. Backups held by our providers are overwritten in their normal cycle.
 - Server logs at our providers are kept for a short period set by those providers.
 - We may keep limited data longer only where the law requires or to establish or defend legal claims.
 
@@ -124,7 +124,7 @@ Depending on where you live (for example under the GDPR) you have the right to:
 - withdraw consent at any time, for example by ending coaching, disconnecting an integration, or asking us to delete your account;
 - complain to a data protection supervisory authority. In the Czech Republic this is the Office for Personal Data Protection (Úřad pro ochranu osobních údajů, ÚOOÚ, [uoou.gov.cz](https://uoou.gov.cz)); you may also contact the authority where you live.
 
-To use these rights, email **koli440@gmail.com**. We may need to verify your identity and will respond within one month.
+To use these rights, email **info@velocity-stack.app**. We may need to verify your identity and will respond within one month.
 
 ## 14. Children
 VelocityStack is not intended for people under 16. We do not knowingly collect data from them. If you believe a child has created an account, contact us and we will delete it.
@@ -133,4 +133,4 @@ VelocityStack is not intended for people under 16. We do not knowingly collect d
 We may update this policy. The "Last updated" date above shows the latest version. If a change is significant we will tell you in the app (for example in "What's new") or by email before it applies where required.
 
 ## 16. Contact
-Jan Kolář, **koli440@gmail.com**.
+Jan Kolář, **info@velocity-stack.app**.
