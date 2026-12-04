@@ -32,6 +32,7 @@ import {
 import { dayKey, formatDuration, formatKm } from '../lib/calendar'
 import { formatDate } from '../lib/dateFormat'
 import { DEFAULT_RUN_KEYS } from '../lib/summaryMetrics'
+import { plannedGymView } from '../lib/mcp/gym'
 
 const field = 'mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-sm font-normal text-slate-900 dark:text-white'
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 dark:border-slate-700 hover:border-emerald-500 disabled:opacity-60 transition'
@@ -94,6 +95,7 @@ export default function PlannedWorkoutDialog({
   const linkable = useMemo(() => (workout ? linkableActivities(workout, workouts, activities) : []), [workout, workouts, activities])
   const linked = workout?.activity_id ? (activities || []).find((a) => a.id === workout.activity_id) : null
   const edited = workout ? plannedEditedLabel(workout, names, viewerId) : null
+  const plannedExercises = useMemo(() => plannedGymView(workout?.gym_exercises), [workout?.gym_exercises])
   const dayLabel = formatDate(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   const run_ = async (fn, { close = false } = {}) => {
@@ -227,6 +229,20 @@ export default function PlannedWorkoutDialog({
           Notes
           <AutoTextarea className={`${field} min-h-[5rem]`} value={description} maxLength={PLANNED_DESCRIPTION_MAX} onChange={(e) => setDescription(e.target.value)} />
         </label>
+
+        {plannedExercises && (
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-xs space-y-1" data-testid="planned-gym-exercises">
+            <div className="font-bold text-slate-900 dark:text-white">Exercises</div>
+            <ol className="space-y-1 list-decimal list-inside text-slate-600 dark:text-slate-300">
+              {plannedExercises.map((ex, i) => (
+                <li key={i}>
+                  <b className="text-slate-900 dark:text-white">{ex.name}</b>{ex.summary ? ` · ${ex.summary}` : ''}
+                  {ex.notes && <span className="block pl-4 text-slate-500 dark:text-slate-400">{ex.notes}</span>}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
 
         {summary && (
           <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 text-xs space-y-1" data-testid="planned-structure">

@@ -13,6 +13,7 @@ import { validateFtpEntry } from '../ftpHistory.js'
 import { validateWeightEntry, WEIGHT_MIN_KG, WEIGHT_MAX_KG } from '../weightHistory.js'
 import { validateLtEntry } from '../lactateThresholds.js'
 import { textResult } from './protocol.js'
+import { gymSessionArg, plannedGymArg, plannedGymView, isGymInputError } from './gym.js'
 
 export class ToolError extends Error {}
 const fail = (message) => { throw new ToolError(message) }
@@ -78,6 +79,16 @@ function stringArg(v, name, { max, optional = true } = {}) {
   return v
 }
 
+/** Runs a gym input normaliser, turning its validation errors into tool errors. */
+function gymArg(fn, v) {
+  try {
+    return fn(v)
+  } catch (err) {
+    if (isGymInputError(err)) fail(err.message.startsWith('exercises') ? err.message : `exercises: ${err.message}`)
+    throw err
+  }
+}
+
 /** DSL text -> { dsl, manifest } (both null for blank), with the parser's first error as the message. */
 export function structureArg(v) {
   if (v == null) return undefined
@@ -114,6 +125,7 @@ export function plannedView(w, today = new Date(), loadContext = null) {
     estimated_duration_s: summary?.durationS ?? null,
     estimated_load: event.load,
     estimated_load_assumes_thresholds: event.load != null && !!summary?.loadAssumed,
+    exercises: plannedGymView(w.gym_exercises),
     completed_activity_id: w.activity_id || null,
     planned_by_coach: !!w.set_by_coach,
   }
@@ -290,6 +302,45 @@ const STRUCTURE_HELP =
   'Bands: %FTP, W, Z1-Z6, %LT1/%LT2, bpm, %HRmax, rpm, km/h. Durations h/min/sec, distances km/m. ' +
   'Full guide: https://www.velocity-stack.app/dsl-guide'
 
+// JSON schema of one set / exercise for the gym tools (src/lib/mcp/gym.js validates the values).
+const SET_PROPS = {
+  kind: { type: 'string', enum: ['working', 'warmup', 'drop', 'failure'], description: 'Default working' },
+  reps: { type: 'integer', minimum: 0 },
+  weight_kg: { type: 'number', minimum: 0, description: 'Load in kg (external load; for bodyweight sets the added weight)' },
+  duration_s: { type: 'number', minimum: 0, description: 'For timed sets (planks, carries)' },
+  rest_s: { type: 'number', minimum: 0, description: 'Rest after the set' },
+  rpe: { type: 'number', minimum: 1, maximum: 10, description: '1-10 in steps of 0.5' },
+  rir: { type: 'number', minimum: 0, maximum: 10, description: 'Reps in reserve, 0-10 in steps of 0.5' },
+  tempo: { type: 'string', description: 'e.g. 3-1-1-0' },
+  side: { type: 'string', enum: ['left', 'right'] },
+  load_mode: { type: 'string', enum: ['weighted', 'bodyweight', 'assisted'], description: 'Default weighted' },
+  notes: { type: 'string', maxLength: 500 },
+}
+const PLANNED_SET_PROPS = { ...SET_PROPS, reps_max: { type: 'integer', minimum: 1, description: 'Upper end of a rep range (reps 8 + reps_max 10 = 8-10 reps)' } }
+const exercisesSchema = (setProps, description) => ({
+  type: 'array',
+  maxItems: 100,
+  description,
+  items: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', maxLength: 120, description: 'e.g. Back squat' },
+      notes: { type: 'string', maxLength: 1000 },
+      sets: {
+        description: 'Either the list of sets, or a number of identical sets described by the set fields on the exercise (e.g. {"name": "Back squat", "sets": 3, "reps": 5, "weight_kg": 100}). Set fields on the exercise are defaults for every set.',
+        type: ['integer', 'array'],
+        minimum: 1,
+        maximum: 50,
+        items: { type: 'object', properties: setProps, additionalProperties: false },
+      },
+      ...setProps,
+    },
+    required: ['name'],
+    additionalProperties: false,
+  },
+})
+const PLANNED_EXERCISES_HELP = 'Gym workouts only: the prescribed exercises with their sets, reps (or a rep range with reps_max), weight, RPE / RIR and rest. Shown in the planned workout in the app.'
+
 const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
 // Every tool that changes stored data is marked destructive (directory review rule), so Claude confirms it.
 const WRITE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false }
@@ -344,6 +395,7 @@ export const TOOLS = {
         title: { type: 'string', maxLength: PLANNED_TITLE_MAX },
         description: { type: 'string', maxLength: PLANNED_DESCRIPTION_MAX, description: 'Notes for the athlete (purpose, cues, fuelling).' },
         structure: { type: 'string', description: STRUCTURE_HELP },
+        exercises: exercisesSchema(PLANNED_SET_PROPS, PLANNED_EXERCISES_HELP),
         athlete_id: athleteIdProp,
       },
       required: ['date', 'discipline', 'title'],
@@ -353,13 +405,16 @@ export const TOOLS = {
     write: true,
     async run(args, ctx) {
       const { data } = ctx
-      onlyKeys(args, ['date', 'discipline', 'title', 'description', 'structure', 'athlete_id'])
+      onlyKeys(args, ['date', 'discipline', 'title', 'description', 'structure', 'exercises', 'athlete_id'])
       const date = dayArg(args.date, 'date')
       const st = structureArg(args.structure) || { dsl: null, manifest: null }
       const v = validatePlanned({ title: stringArg(args.title, 'title', { optional: false }), description: stringArg(args.description, 'description') ?? '', discipline: args.discipline ?? 'ride', day: date })
       if (v.error) fail(v.error)
+      const exercises = args.exercises !== undefined ? gymArg(plannedGymArg, args.exercises) : null
+      if (exercises && v.value.discipline !== 'gym') fail('exercises are only for gym workouts (discipline gym)')
       const riderId = uuidArg(args.athlete_id, 'athlete_id', { optional: true })
-      const row = await data.createPlanned({ riderId, date, discipline: v.value.discipline, title: v.value.title, description: v.value.description, dsl: st.dsl, manifest: st.manifest })
+      let row = await data.createPlanned({ riderId, date, discipline: v.value.discipline, title: v.value.title, description: v.value.description, dsl: st.dsl, manifest: st.manifest })
+      if (exercises && row?.id) row = await data.setPlannedGym(row.id, exercises)
       return { workout: await plannedOne(row, ctx) }
     },
   },
@@ -367,7 +422,7 @@ export const TOOLS = {
   update_planned_workout: {
     scope: 'plans:write',
     title: 'Edit a planned workout',
-    description: 'Changes title, notes, discipline, day or structure of a planned workout. structure "" removes the structure.',
+    description: 'Changes title, notes, discipline, day, structure or (gym workouts) exercises of a planned workout. structure "" removes the structure, exercises [] removes the exercises.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -377,6 +432,7 @@ export const TOOLS = {
         discipline: { type: 'string', enum: [...PLANNED_DISCIPLINES] },
         date: dateProp('New day, YYYY-MM-DD'),
         structure: { type: 'string', description: STRUCTURE_HELP },
+        exercises: exercisesSchema(PLANNED_SET_PROPS, `${PLANNED_EXERCISES_HELP} Replaces all exercises; [] removes them.`),
       },
       required: ['id'],
       additionalProperties: false,
@@ -385,14 +441,17 @@ export const TOOLS = {
     write: true,
     async run(args, ctx) {
       const { data } = ctx
-      onlyKeys(args, ['id', 'title', 'description', 'discipline', 'date', 'structure'])
+      onlyKeys(args, ['id', 'title', 'description', 'discipline', 'date', 'structure', 'exercises'])
       const id = uuidArg(args.id, 'id')
       const fields = plainFields(args)
       const st = structureArg(args.structure)
-      if (!Object.keys(fields).length && !st) fail('Nothing to update')
+      const hasExercises = args.exercises !== undefined
+      const exercises = hasExercises ? gymArg(plannedGymArg, args.exercises) : null
+      if (!Object.keys(fields).length && !st && !hasExercises) fail('Nothing to update')
       let row = null
       if (Object.keys(fields).length) row = await data.updatePlanned(id, fields)
       if (st) row = await data.setStructure(id, st)
+      if (hasExercises) row = await data.setPlannedGym(id, exercises)
       return { workout: await plannedOne(row, ctx) }
     },
   },
@@ -446,7 +505,7 @@ export const TOOLS = {
   list_activities: {
     scope: 'activities:read',
     title: 'List activities',
-    description: 'Completed activities (rides, track, runs, gym, ...) between two dates with duration, distance, power, heart rate, training load and the linked planned workout. Newest first.',
+    description: 'Completed activities (rides, track, runs, gym, ...) between two dates with duration, distance, power, heart rate, training load and the linked planned workout. Gym sessions also list their exercises with sets, reps and weight in one line each (gym_exercises). Newest first.',
     inputSchema: {
       type: 'object',
       properties: { from: dateProp('First day, YYYY-MM-DD'), to: dateProp('Last day, YYYY-MM-DD'), limit: { type: 'integer', minimum: 1, maximum: MAX_ACTIVITIES, default: 50 } },
@@ -465,7 +524,7 @@ export const TOOLS = {
   get_activity: {
     scope: 'activities:read',
     title: 'Get activity details',
-    description: 'One activity: summary, power/heart-rate peaks, time in power zones, splits (average power, HR, cadence, speed per block), the linked planned workout and analysis-template results (intervals found). No GPS.',
+    description: 'One activity: summary, power/heart-rate peaks, time in power zones, splits (average power, HR, cadence, speed per block), the linked planned workout and analysis-template results (intervals found). For gym sessions: every exercise with each set (reps, weight kg, kind, RPE / RIR, rest, tempo, velocity when recorded), an estimated 1RM and session totals (gym). No GPS.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'Activity id' }, split_minutes: { type: 'integer', minimum: 1, maximum: 60, default: 5, description: 'Block length of the splits' } },
@@ -480,6 +539,33 @@ export const TOOLS = {
       const activity = await data.getActivity(id, { splitMinutes })
       if (!activity) fail('Activity not found')
       return activity
+    },
+  },
+
+  update_gym_session: {
+    scope: 'plans:write',
+    title: 'Log exercises and sets of a gym session',
+    description:
+      'Replaces the exercises and sets (reps, weight, RPE, rest, ...) of a completed gym session (an activity of type gym, see list_activities), ' +
+      'e.g. to log what was lifted or correct an imported session. The whole list is replaced: include every exercise. ' +
+      'Marks the session as edited by hand (later re-imports keep it) and recomputes its gym load. Own sessions, or an athlete\'s as their coach.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        activity_id: { type: 'string', description: 'Gym activity id' },
+        exercises: exercisesSchema(SET_PROPS, 'All exercises of the session in order, each with its sets.'),
+      },
+      required: ['activity_id', 'exercises'],
+      additionalProperties: false,
+    },
+    annotations: { ...WRITE, idempotentHint: true },
+    write: true,
+    async run(args, { data }) {
+      onlyKeys(args, ['activity_id', 'exercises'])
+      const id = uuidArg(args.activity_id, 'activity_id')
+      const exercises = gymArg(gymSessionArg, args.exercises)
+      const saved = await data.saveGymSession(id, exercises)
+      return { activity_id: id, saved: { exercises: saved?.exercises ?? exercises.length, sets: saved?.sets ?? null }, gym: (await data.gymSessionAfterSave(id)) || null }
     },
   },
 
@@ -942,6 +1028,7 @@ export function toolErrorMessage(err) {
     'Macro planner is not enabled', 'You are not coaching this rider', 'Activity not found', 'Template not available', 'Not found',
     'Race not found', 'Too many races on this day', 'Invalid race values', 'Note not found', 'Too many notes on this day', 'Invalid note values',
     'Morning check not found', 'A morning check already exists for this day', 'Invalid morning check values', 'Invalid threshold values', 'Nothing to update',
+    'Only gym sessions have exercises and sets', 'Only gym workouts have exercises', 'Invalid exercises', 'Too many exercises', 'Too many sets',
   ]
   const hit = known.find((k) => msg.includes(k))
   return hit ? msg.slice(msg.indexOf(hit)).split('\n')[0].slice(0, 200) : 'Something went wrong. Please try again.'
