@@ -18,7 +18,7 @@ You must be at least 16 years old, and able to enter a binding agreement where y
 
 ## 4. Your account
 - Give accurate information and keep your sign-in details secure. You are responsible for all activity under your account.
-- One person, one account. Tell us promptly at **koli440@gmail.com** if you suspect unauthorised use.
+- One person, one account. Tell us promptly at **info@velocity-stack.app** if you suspect unauthorised use.
 - We may refuse or remove accounts that break these Terms.
 
 ## 5. Your content and our licence
@@ -73,4 +73,4 @@ We may update these Terms. The "Last updated" date shows the latest version. If 
 These Terms are governed by the laws of the **Czech Republic**, and the courts of the Czech Republic have jurisdiction, without affecting any mandatory consumer protection rights you have in the country where you live.
 
 ## 16. Contact
-Jan Kolář, **koli440@gmail.com**.
+Jan Kolář, **info@velocity-stack.app**.

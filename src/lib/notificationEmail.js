@@ -53,6 +53,9 @@ export function buildNotificationEmail(notification, actor, origin) {
   }
 }
 
+// Replies to notification emails go to the project mailbox, whatever sender MAIL_FROM sets.
+export const REPLY_TO_EMAIL = 'info@velocity-stack.app'
+
 /** Sends through Resend's HTTP API. Returns false when no provider is configured. */
 export async function sendEmail({ to, subject, text, html }, env = process.env, fetchImpl = fetch) {
   const key = env.RESEND_API_KEY
@@ -60,7 +63,7 @@ export async function sendEmail({ to, subject, text, html }, env = process.env, 
   const res = await fetchImpl('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || 'Velocity Stack <onboarding@resend.dev>', to: [to], subject, text, html }),
+    body: JSON.stringify({ from: env.MAIL_FROM || 'Velocity Stack <onboarding@resend.dev>', to: [to], reply_to: REPLY_TO_EMAIL, subject, text, html }),
   })
   if (!res.ok) throw new Error(`mail provider responded ${res.status}`)
   return true

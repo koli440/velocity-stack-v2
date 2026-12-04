@@ -9,7 +9,7 @@ export function pushEnabled(env = process.env) {
 }
 
 function configure(env = process.env) {
-  const subject = env.VAPID_SUBJECT || 'mailto:noreply@velocitystack.app'
+  const subject = env.VAPID_SUBJECT || 'mailto:info@velocity-stack.app'
   webpush.setVapidDetails(subject, env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY)
 }
 
