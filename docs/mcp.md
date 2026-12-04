@@ -38,7 +38,7 @@ to every Velocity Stack user without a custom connector. What it needs from us:
   zones, a race), plus confirmation that every tool was run.
 - **Tool rules** (checked by `mcpDirectory.test.js`): every tool has a title; read tools `readOnlyHint: true`; every tool
   that changes stored data (`create/update/move/skip/delete_planned_workout`, races, notes, morning checks,
-  `update_athlete_thresholds`, `run_template`) `destructiveHint: true`,
+  `update_athlete_thresholds`, `update_gym_session`, `run_template`) `destructiveHint: true`,
   so Claude asks before calling it; names <= 64 characters; no catch-all tool.
 
 ## Claude Code and other CIMD clients
@@ -96,12 +96,13 @@ client's version is echoed when supported). Methods: `initialize`, `ping`, `tool
 | --- | --- | --- |
 | `profile:read` | Read your FTP, weight and units | `get_athlete` |
 | `plans:read` | Read the planned workouts, races, notes and morning checks in your calendar (and your training plan) | `list_planned_workouts`, `get_macro_plan`, `list_races`, `list_notes`, `list_morning_checks` |
-| `plans:write` | Plan, edit, move, skip and delete workouts, add, edit and delete races and notes, log your morning checks, and update your FTP, thresholds and weight | `create_planned_workout`, `update_planned_workout`, `move_planned_workout`, `skip_planned_workout`, `delete_planned_workout`, `create_race`, `update_race`, `delete_race`, `create_note`, `update_note`, `delete_note`, `create_morning_check`, `update_morning_check`, `update_athlete_thresholds` |
+| `plans:write` | Plan, edit, move, skip and delete workouts, add, edit and delete races and notes, log your morning checks and gym sets, and update your FTP, thresholds and weight | `create_planned_workout`, `update_planned_workout`, `move_planned_workout`, `skip_planned_workout`, `delete_planned_workout`, `create_race`, `update_race`, `delete_race`, `create_note`, `update_note`, `delete_note`, `create_morning_check`, `update_morning_check`, `update_athlete_thresholds`, `update_gym_session` |
 | `activities:read` | Read your activities, fitness and analysis results, and run your analysis templates on them | `list_activities`, `get_activity`, `list_templates`, `run_template`, `get_fitness` |
 
 Races and notes are part of the calendar, so they use the calendar scopes `plans:read` / `plans:write` instead of
 new scopes: existing connections keep working without re-registering the app or reconnecting (only the consent
-labels were extended). Morning checks (shown in the calendar) and the threshold update follow the same rule: they
+labels were extended). Morning checks (shown in the calendar), the threshold update and logging gym sets
+(`update_gym_session`) follow the same rule: they
 use `plans:read` / `plans:write` and the consent labels say so; no new scope, no reconnect.
 
 Defined in `src/lib/partnerScopes.js` (the `/developers` form and the consent page use them); `developer_apps.scopes`
@@ -126,8 +127,21 @@ short messages (never internals).
 - `create_planned_workout(date, discipline, title, description?, structure?, athlete_id?)` - `structure` is the
   interval DSL (docs/template-dsl.md); it is parsed with the template parser (`parseStructure`) and stored as the
   usual snapshot (DSL + manifest), so the auto push to Intervals.icu / Wahoo / Garmin picks it up on its next cycle.
-- `update_planned_workout(id, title?, description?, discipline?, date?, structure?)` (`structure: ""` removes it),
-  `move_planned_workout(id, date)`, `skip_planned_workout(id, skipped = true)`, `delete_planned_workout(id)`.
+- `update_planned_workout(id, title?, description?, discipline?, date?, structure?, exercises?)` (`structure: ""`
+  removes it, `exercises: []` removes the exercises), `move_planned_workout(id, date)`,
+  `skip_planned_workout(id, skipped = true)`, `delete_planned_workout(id)`.
+- Gym exercises (`src/lib/mcp/gym.js`). Planned gym workouts (`create_planned_workout` / `update_planned_workout`
+  with `exercises`, discipline `gym` only) store the prescription in `planned_workouts.gym_exercises`:
+  `[{ name, notes?, sets: [{ kind?, reps?, reps_max?, weight_kg?, duration_s?, rest_s?, rpe?, rir?, tempo?, side?,
+  load_mode?, notes? }] }]` (<= 50 exercises, <= 300 sets; `reps_max` makes a rep range). `sets` may also be a count
+  with the set fields on the exercise (`{ name: "Back squat", sets: 3, reps: 5, weight_kg: 100 }`); set fields on the
+  exercise are defaults for every set. Values are checked with the gym editor's own `buildSavePayload`. Planned
+  workouts return `exercises` (each with a one-line `summary` such as `3x5 @ 100 kg`), and the app shows them in the
+  planned workout dialog (read only; the dialog has no editor for them yet). Duplicating a workout copies them.
+- `update_gym_session(activity_id, exercises)` - replaces the exercises and sets of a completed gym session through
+  the app's `save_gym_session` (owner or active coach, coach edits audited, "edited" flag so re-imports keep it), then
+  recomputes the gym load (`computeAndStoreGymLoad`, best effort). Same input shape (no `reps_max`). Returns the saved
+  detail like `get_activity`.
 - `list_races(from, to, athlete_id?)` - calendar races (goals): id, date, time, name, discipline
   (`ride|track|other`), priority (`A` = main goal, `B`, `C`), location, format, notes, linked activity, added by coach.
 - `create_race(date, name, discipline = ride, priority = B, location?, notes?, athlete_id?)`,
@@ -160,11 +174,15 @@ short messages (never internals).
   coach-edit stamps and audit apply as in the app). The existing history triggers re-snapshot activities and sync
   the profile FTP.
 - `list_activities(from, to, limit <= 100)` - newest first, compact summary with the linked planned workout.
-  Day bounds are UTC.
+  Day bounds are UTC. Gym sessions add `gym_exercises: [{ name, sets: "warm-up 1x5 @ 60 kg, 3x5 @ 100 kg" }]`
+  (null when the source had no set data), loaded in two paged queries for the whole page.
 - `get_activity(id, split_minutes = 5)` - summary, power / HR peaks (activity curves), time in power zones (the
   activity's own threshold snapshots), fixed-length splits (avg power, max power, HR, cadence, speed; at most 120
   blocks), the linked planned workout and the latest template results (scalar fields of summary and up to 40
-  efforts). Never GPS.
+  efforts). Never GPS. Gym sessions add `gym`: every exercise (name, category, notes, one-line summary, each set with
+  kind, reps, weight_kg, load_mode, duration_s, rest_s, RPE / RIR, tempo, side, notes and recorded velocity metrics,
+  defaults left out), `estimated_1rm_kg` (Epley, best non-warm-up set, an estimate), `totals` (exercises, sets, reps,
+  volume_kg) and `edited_by_hand`. The linked planned gym workout includes its `exercises`.
 - `list_templates(query?)` - own, public and system templates with a DSL (same visibility as the app's picker).
 - `run_template(activity_id, template_id)` - runs the template on an own activity with the app's batch runner
   (`runTemplateBatch` + `ownStore`): the result is stored (or replaces the previous run of that template) exactly as
@@ -212,6 +230,12 @@ day, for the merge) and `mcp_thresholds_update` (plans:write, own or coached ath
 `lactate_threshold_history`, `weight_history` on `(user_id, effective_from)` acting as the token user, so
 `stamp_history_row`, the coach-edit audit and the re-snapshot triggers run; re-checks LT1 < LT2; errors become
 "Invalid threshold values"). Service role only. Harness: `scripts/db-harness/morning-checks-adversarial.mjs`.
+
+Gym (`20270196000000_mcp_gym.sql`): `planned_workouts.gym_exercises` (JSON list, 1-50 items, <= 32 kB; no client
+column grant), `planned_workout_duplicate` copies it, `mcp_planned_set_gym` (plans:write; `planned_workouts_can_plan`;
+"Only gym workouts have exercises"; shape errors become "Invalid exercises") and `mcp_gym_session_save` (plans:write;
+acts as the token user and calls `save_gym_session`, which re-checks owner / active coach, gym type and limits).
+Service role only.
 
 Own-account reads (activities, curves, template runs, thresholds, fitness) use the service client and filter every
 query by the token's user id explicitly, like `/api/v1`.

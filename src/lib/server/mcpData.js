@@ -19,7 +19,12 @@ import {
   ACTIVITY_SUMMARY_COLUMNS, activitySummaryView, computeSplits, peaksView, templateRunView, fitnessView, nextDay, safeLike,
 } from '../mcp/views.js'
 import { ToolError } from '../mcp/tools.js'
+import { fetchGymDetail } from '../gymDetail.js'
+import { gymDetailView, gymSummaryLines, plannedGymView } from '../mcp/gym.js'
+import { computeAndStoreGymLoad } from './gymLoadStore.js'
 
+const GYM_SET_COLUMNS = 'activity_id, exercise_id, position, set_type, duration_s, reps, weight_kg, kind, rest_s, rpe, rir, tempo, side, load_mode'
+const GYM_PAGE = 1000
 const RUN_COLUMNS = 'id, activity_id, template_id, template_name, summary, efforts, by_coach, created_at, analysis_templates(name)'
 
 class DataError extends Error {}
@@ -69,6 +74,26 @@ export function createMcpData({ service, tokenHash, userId }) {
     updatePlanned: (id, fields) => rpc('mcp_planned_update', { p_id: id, p_fields: fields }),
     setStructure: (id, { dsl, manifest }) => rpc('mcp_planned_set_structure', { p_id: id, p_dsl: dsl, p_manifest: manifest, p_template_name: null }),
     deletePlanned: (id) => rpc('mcp_planned_delete', { p_id: id }),
+    setPlannedGym: (id, exercises) => rpc('mcp_planned_set_gym', { p_id: id, p_exercises: exercises }),
+
+    /**
+     * Completed gym session: save_gym_session acting as the token user (owner or active coach, audited), then the
+     * gym load is recomputed like after an editor save (best effort: the sets are saved either way).
+     */
+    async saveGymSession(activityId, exercises) {
+      const saved = await rpc('mcp_gym_session_save', { p_activity: activityId, p_exercises: exercises })
+      try {
+        await computeAndStoreGymLoad(service, activityId)
+      } catch (err) {
+        console.warn('mcp gym load recompute failed:', err?.message)
+      }
+      return saved
+    },
+
+    /** The detail right after a successful save (the wrapper already checked owner or coach). */
+    async gymSessionAfterSave(activityId) {
+      return gymDetailView(await fetchGymDetail(service, activityId), { edited: await gymEditStamp(activityId) })
+    },
     getMacroPlan: ({ riderId }) => rpc('mcp_macro_plan_get', { p_rider: riderId }),
 
     /**
@@ -111,18 +136,27 @@ export function createMcpData({ service, tokenHash, userId }) {
           .gte('activity_date', `${from}T00:00:00Z`).lt('activity_date', `${nextDay(to)}T00:00:00Z`)
           .order('activity_date', { ascending: false }).limit(limit)
       ) || []
-      const linked = await linkedPlanned(rows.map((r) => r.id))
-      return rows.map((r) => activitySummaryView(r, linked.get(r.id)))
+      const [linked, gym] = await Promise.all([
+        linkedPlanned(rows.map((r) => r.id)),
+        gymLines(rows.filter((r) => r.activity_type === 'gym').map((r) => r.id)),
+      ])
+      return rows.map((r) => {
+        const view = activitySummaryView(r, linked.get(r.id))
+        return r.activity_type === 'gym' ? { ...view, gym_exercises: gym.get(r.id) || null } : view
+      })
     },
 
     async getActivity(id, { splitMinutes }) {
       const cols = `${ACTIVITY_SUMMARY_COLUMNS}, time_series, ${ZONE_SNAPSHOT_COLUMN}, ${LT_SNAPSHOT_COLUMNS.join(', ')}`
       const a = check(await service.from('activities').select(cols).eq('id', id).eq('user_id', userId).maybeSingle())
       if (!a) return null
-      const [curves, runs, linked] = await Promise.all([
+      const isGym = a.activity_type === 'gym'
+      const [curves, runs, linked, gymDetail, gymEdited] = await Promise.all([
         service.from('activity_curves').select('curve_type, data').eq('activity_id', id),
         service.from('template_executions').select(RUN_COLUMNS).eq('activity_id', id).eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
         linkedPlanned([id], true),
+        isGym ? fetchGymDetail(service, id) : null,
+        isGym ? gymEditStamp(id) : null,
       ])
       const curveMap = Object.fromEntries((curves.data || []).map((c) => [c.curve_type, c.data]))
       const zones = zonesFromActivity(a)
@@ -130,7 +164,11 @@ export function createMcpData({ service, tokenHash, userId }) {
       const plan = linked.get(id) || null
       return {
         ...activitySummaryView(a, plan),
-        planned_workout: plan ? { id: plan.id, title: plan.title, date: plan.workout_date, discipline: plan.discipline, structure: plan.structure_dsl || null, description: plan.description || '' } : null,
+        planned_workout: plan ? {
+          id: plan.id, title: plan.title, date: plan.workout_date, discipline: plan.discipline, structure: plan.structure_dsl || null, description: plan.description || '',
+          ...(plan.discipline === 'gym' ? { exercises: plannedGymView(plan.gym_exercises) } : {}),
+        } : null,
+        ...(isGym ? { gym: gymDetailView(gymDetail, { edited: gymEdited }) } : {}),
         peaks: peaksView(curveMap),
         time_in_zones: watts && zones ? zoneBreakdown(watts, zones).map((r) => ({ zone: r.zone, name: r.name, min_w: r.minW, max_w: r.maxW, seconds: r.seconds, pct: r.pct })) : [],
         ...computeSplits(a.time_series, splitMinutes),
@@ -174,8 +212,42 @@ export function createMcpData({ service, tokenHash, userId }) {
 
   async function linkedPlanned(activityIds, full = false) {
     if (!activityIds.length) return new Map()
-    const cols = full ? 'id, activity_id, title, workout_date, discipline, structure_dsl, description' : 'id, activity_id, title, workout_date'
+    const cols = full ? 'id, activity_id, title, workout_date, discipline, structure_dsl, description, gym_exercises' : 'id, activity_id, title, workout_date'
     const { data } = await service.from('planned_workouts').select(cols).eq('rider_id', userId).in('activity_id', activityIds)
     return new Map((data || []).map((w) => [w.activity_id, w]))
+  }
+
+  async function gymEditStamp(activityId) {
+    const { data } = await service.from('gym_session_edits').select('edited_at, edited_by_coach').eq('activity_id', activityId).maybeSingle()
+    return data || null
+  }
+
+  /** activity id -> [{ name, sets }] for the token user's own gym sessions (two paged queries, no N+1). */
+  async function gymLines(activityIds) {
+    const out = new Map()
+    if (!activityIds.length) return out
+    const page = async (table, cols) => {
+      const rows = []
+      for (let from = 0; ; from += GYM_PAGE) {
+        const { data, error } = await service.from(table).select(cols).eq('user_id', userId).in('activity_id', activityIds)
+          .order('activity_id').order('position').range(from, from + GYM_PAGE - 1)
+        if (error) throw new DataError(error.message)
+        rows.push(...(data || []))
+        if (!data || data.length < GYM_PAGE) return rows
+      }
+    }
+    const [exercises, sets] = await Promise.all([
+      page('gym_exercises', 'id, activity_id, position, name, category, subtype, notes'),
+      page('gym_sets', GYM_SET_COLUMNS),
+    ])
+    const byExercise = new Map(exercises.map((e) => [e.id, { ...e, sets: [] }]))
+    for (const s of sets) byExercise.get(s.exercise_id)?.sets.push(s)
+    const byActivity = new Map()
+    for (const e of byExercise.values()) {
+      if (!byActivity.has(e.activity_id)) byActivity.set(e.activity_id, [])
+      byActivity.get(e.activity_id).push(e)
+    }
+    for (const [id, list] of byActivity) out.set(id, gymSummaryLines({ exercises: list }))
+    return out
   }
 }

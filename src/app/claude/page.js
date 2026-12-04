@@ -31,8 +31,8 @@ const CAN_DO = [
 const TOOLS = [
   ['get_athlete', 'FTP, weight, W/kg, lactate thresholds, power zones and upcoming races.'],
   ['list_planned_workouts', 'Planned workouts between two dates with status and structure.'],
-  ['create_planned_workout', 'Plans a workout (ride, track, gym, run or other) on a day.'],
-  ['update_planned_workout', 'Changes title, notes, discipline, day or structure.'],
+  ['create_planned_workout', 'Plans a workout (ride, track, gym, run or other) on a day, for gym workouts with the exercises, sets, reps and weights.'],
+  ['update_planned_workout', 'Changes title, notes, discipline, day, structure or gym exercises.'],
   ['move_planned_workout', 'Moves a planned workout to another day.'],
   ['skip_planned_workout', 'Marks a planned workout as skipped, or planned again.'],
   ['delete_planned_workout', 'Deletes a planned workout.'],
@@ -48,8 +48,9 @@ const TOOLS = [
   ['create_morning_check', 'Logs a morning check for a day.'],
   ['update_morning_check', 'Changes a morning check.'],
   ['update_athlete_thresholds', 'Sets FTP, LT1 / LT2 or weight from a day on, e.g. after a test.'],
-  ['list_activities', 'Completed activities between two dates.'],
-  ['get_activity', 'Details of one activity: summary, peaks, zones, splits, template results.'],
+  ['list_activities', 'Completed activities between two dates (gym sessions with their exercises in one line each).'],
+  ['get_activity', 'Details of one activity: summary, peaks, zones, splits, template results, and for gym sessions every exercise with its sets, reps and weight.'],
+  ['update_gym_session', 'Logs or corrects the exercises and sets of a completed gym session.'],
   ['list_templates', 'Analysis templates you can run.'],
   ['run_template', 'Runs a template on one of your activities.'],
   ['get_fitness', 'Fitness, fatigue and form with the daily trend.'],
@@ -61,6 +62,7 @@ const PROMPTS = [
   'How did yesterday’s ride compare with the planned workout? Find the intervals and their power.',
   'My form is very negative. Move Thursday’s VO2max session to Saturday and make Thursday an easy spin.',
   'Show my fitness, fatigue and form for the last six weeks and tell me whether I’m ramping too fast.',
+  'What did I squat and bench in my last three gym sessions? Plan Friday’s gym session with 5% more on the main lifts.',
   'Weekly review: compare my morning checks with last week’s training load. Was the easy-day suggestion on Thursday justified?',
 ]
 

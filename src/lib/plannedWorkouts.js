@@ -17,7 +17,7 @@ export const PLANNED_DSL_MAX = 4000
 export const PLANNED_DISCIPLINES = Object.freeze(['ride', 'track', 'gym', 'run', 'other'])
 export const PLANNED_DISCIPLINE_LABELS = Object.freeze({ ride: 'Ride', track: 'Track', gym: 'Gym', run: 'Run', other: 'Other' })
 export const PLANNED_COLUMNS =
-  'id, rider_id, workout_date, discipline, title, description, structure_dsl, structure_manifest, source_template_name, status, activity_id, link_source, auto_link_suppressed, created_by, updated_by, set_by_coach, created_at, updated_at'
+  'id, rider_id, workout_date, discipline, title, description, structure_dsl, structure_manifest, source_template_name, gym_exercises, status, activity_id, link_source, auto_link_suppressed, created_by, updated_by, set_by_coach, created_at, updated_at'
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 export const isDayKey = (v) => typeof v === 'string' && DAY_RE.test(v)
