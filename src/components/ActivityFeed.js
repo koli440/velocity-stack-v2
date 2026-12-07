@@ -26,7 +26,7 @@ import ReactionButton from './ReactionButton'
 import { fetchReactionInfo, setActivityReaction, toggledState } from '../lib/activityReactions'
 import { fetchCommentInfo, fetchUnreadCounts, commentCountLabel } from '../lib/activityComments'
 import { rideTypeHasGear } from '../lib/rideType'
-import { isTrackActivity, isRunActivity, isSwimActivity } from '../lib/activityType'
+import { isTrackActivity, isSwimActivity, isNonRideActivity } from '../lib/activityType'
 import { formatSwimDistance, formatSwimPace } from '../lib/swim'
 import { activitySport, isSportFlavour, SPORT_TAG_CLASS } from '../lib/sportType'
 
@@ -370,7 +370,7 @@ export default function ActivityFeed({
                   href={withReturnTo(activityHref(act), returnTo)}
                   className="mt-2 block text-base font-black text-slate-900 dark:text-white group-hover:text-orange-500 transition after:absolute after:inset-0 after:content-['']"
                 >
-                  {act.title || (act.activity_type === 'gym' ? 'Gym Session' : isRunActivity(act) || isSwimActivity(act) ? activitySport(act).label : 'Velodrome Session')}
+                  {act.title || (act.activity_type === 'gym' ? 'Gym Session' : isNonRideActivity(act) ? activitySport(act).label : 'Velodrome Session')}
                 </Link>
                 {act.activity_type === 'gym' && (
                   <div className="mt-1" data-testid="feed-gym-tag">

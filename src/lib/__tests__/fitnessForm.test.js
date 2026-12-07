@@ -204,7 +204,7 @@ test('gym: stored model estimate counts as an ESTIMATED load; unscored gym count
   assert.equal(d.estimatedLoad, 40)
 })
 
-test('gym: includeGym=false queries exactly the old types; default includes gym', async () => {
+test('gym: includeGym=false queries the endurance types only; default includes gym', async () => {
   const typesSeen = []
   const client = {
     from: () => {
@@ -217,8 +217,8 @@ test('gym: includeGym=false queries exactly the old types; default includes gym'
     },
   }
   await gymFetch(client, { userId: 'u', includeGym: false })
-  assert.deepEqual(typesSeen.flat(), ['ride', 'run', 'swim', 'ride', 'run', 'swim'])
+  assert.deepEqual(typesSeen.flat(), ['ride', 'run', 'swim', 'ski', 'skate', 'other', 'ride', 'run', 'swim', 'ski', 'skate', 'other'])
   typesSeen.length = 0
   await gymFetch(client, { userId: 'u' })
-  assert.deepEqual(typesSeen[0], ['ride', 'run', 'swim', 'gym'])
+  assert.deepEqual(typesSeen[0], ['ride', 'run', 'swim', 'ski', 'skate', 'other', 'gym'])
 })

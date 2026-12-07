@@ -95,9 +95,12 @@ export function racesByActivity(races) {
  * rule because the server has no timezone), not linked to another race. `activities` are calendar events.
  * `day` overrides the race's own date (the dialog's currently chosen date).
  */
+// Races are bike races: these sessions are never a race's activity.
+const NON_RACE_DISCIPLINES = ['gym', 'run', 'swim', 'ski', 'skate', 'other']
+
 export function linkableRaceActivities(race, races, activities, day = race?.race_date) {
   const elsewhere = new Set((races || []).filter((r) => r.activity_id && r.id !== race?.id).map((r) => r.activity_id))
-  return (activities || []).filter((a) => a && a.kind !== 'planned' && a.discipline !== 'gym' && a.discipline !== 'run' && a.discipline !== 'swim' && a.date && localDay(a.date) === day && !elsewhere.has(a.id))
+  return (activities || []).filter((a) => a && a.kind !== 'planned' && !NON_RACE_DISCIPLINES.includes(a.discipline) && a.date && localDay(a.date) === day && !elsewhere.has(a.id))
 }
 
 function localDay(date) {
@@ -119,6 +122,9 @@ export function checkRaceLink({ day, activityId, currentActivityId = null, curre
   if (a.discipline === 'gym') return 'A gym session cannot be a race activity.'
   if (a.discipline === 'run') return 'A run cannot be a race activity.'
   if (a.discipline === 'swim') return 'A swim cannot be a race activity.'
+  if (a.discipline === 'ski') return 'A ski session cannot be a race activity.'
+  if (a.discipline === 'skate') return 'A skating session cannot be a race activity.'
+  if (a.discipline === 'other') return 'Only rides can be a race activity.'
   return localDay(a.date) === day ? null : 'The linked activity must be on the race day. Unlink it or keep the date.'
 }
 

@@ -391,3 +391,8 @@ read/write, active coach (`is_coach_of`) read only. Column grants for the input 
 WHOOP (`20270195000000_whoop.sql`): nullable device columns `sleep_duration_min` (0-1440), `sleep_efficiency_pct`
 (0-100), `bedtime`, `wake_time` (written by the server sync only), source `whoop`; resting HR and the three scores are
 nullable for `whoop` rows only (manual / strap rows still need all four). `connections.provider` accepts `whoop`.
+
+## Nordic skiing, ice skating and Other (`20270197000000_ski_skate_other_sports.sql`)
+- `activities.activity_type` also allows `ski`, `skate` and `other`; `ride_types` rows `nordic_ski`, `skate_ski`, `backcountry_ski`, `roller_ski`, `ice_skate` and `other` hold the flavour.
+- `activities.source_sport` (text, <= 64 chars): the provider's own sport name of an Other activity, used as its label; also the last column of `shared_activities`.
+- `coach_fitness_activities` includes the new types (HR-based TL). The migration re-opened finished Strava / Intervals.icu / Wahoo backfills once.

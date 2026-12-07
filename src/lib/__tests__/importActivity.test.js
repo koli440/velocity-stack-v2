@@ -138,9 +138,10 @@ test('analyzeStreams derives speed from cadence for fixed gear, else unavailable
   assert.equal(analyzeStreams(streams, {}).summary.speed_source, 'unavailable')
 })
 
-test('filterRides keeps only rides', () => {
-  const out = filterRides([{ id: 1, type: 'Ride' }, { id: 2, type: 'Walk' }, { id: 3, type: 'VirtualRide' }])
-  assert.deepEqual(out.map((r) => r.id), [1, 3])
+test('filterRides keeps every typed non-gym activity (Walk is Other)', () => {
+  const out = filterRides([{ id: 1, type: 'Ride' }, { id: 2, type: 'Walk' }, { id: 3, type: 'VirtualRide' }, { id: 4, type: 'WeightTraining' }, { id: 5 }])
+  assert.deepEqual(out.map((r) => r.id), [1, 2, 3])
+  assert.equal(out[1].sport, 'other')
 })
 
 test('importActivity: curve insert failure rolls the activity back and throws', async () => {

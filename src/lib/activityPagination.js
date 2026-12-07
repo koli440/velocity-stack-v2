@@ -21,6 +21,7 @@ const FEED_COLUMN_LIST = [
   'created_at',
   'track_id',
   'ride_type',
+  'source_sport',
   'chainring',
   'cog',
   'distance_m',

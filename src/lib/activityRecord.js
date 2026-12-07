@@ -64,12 +64,15 @@ export function buildActivityInsert(summary = {}, meta = {}) {
     privacyZone = null,
     fallbackActivityDate = new Date().toISOString(),
     activityType: metaActivityType = null,
+    sourceSport = null,
   } = meta
 
   const activityType = normalizeActivityType(metaActivityType || summary.activity_type)
   const isGym = activityType === 'gym'
   const isRun = activityType === 'run'
   const isSwim = activityType === 'swim'
+  // Runs, swims, Nordic skiing, skating and Other: no track, gear or cycling power load.
+  const nonRide = isRun || isSwim || activityType === 'ski' || activityType === 'skate' || activityType === 'other'
 
   const activityDate = summary.start_time || fallbackActivityDate
   const ftpWatts = Array.isArray(ftpHistory) ? ftpAt(ftpHistory, activityDate) : fallbackFtp
@@ -81,8 +84,8 @@ export function buildActivityInsert(summary = {}, meta = {}) {
   // and we have a normalized power + elapsed time to work from.
   let intensityFactor = null
   let trainingLoad = null
-  // Runs and swims are loaded from heart rate (fitnessForm hrTSS, duration fallback for swims), never from the cycling FTP.
-  if (!isGym && !isRun && !isSwim && ftpWatts && normalizedPower && elapsedTime) {
+  // Non-ride sports are loaded from heart rate (fitnessForm hrTSS, duration fallback for swims), never from the cycling FTP.
+  if (!isGym && !nonRide && ftpWatts && normalizedPower && elapsedTime) {
     intensityFactor = Math.round((normalizedPower / ftpWatts) * 1000) / 1000
     trainingLoad =
       Math.round(
@@ -91,15 +94,17 @@ export function buildActivityInsert(summary = {}, meta = {}) {
   }
 
   return {
-    title: title?.trim() || (isGym ? 'Gym Session' : isRun ? 'Run' : isSwim ? 'Swim' : 'Track Session'),
+    title: title?.trim() || (isGym ? 'Gym Session' : isRun ? 'Run' : isSwim ? 'Swim' : activityType === 'ski' ? 'Nordic ski' : activityType === 'skate' ? 'Ice skate' : activityType === 'other' ? 'Activity' : 'Track Session'),
     user_id: userId,
     // Rides leave both columns out (the database default is 'ride'), so ride inserts do not depend on the migration.
-    ...(isGym || isRun || isSwim ? { activity_type: activityType } : {}),
+    ...(isGym || nonRide ? { activity_type: activityType } : {}),
+    // The source's own sport name ("Walk", "Yoga"...) for Other activities, shown as their label.
+    ...(activityType === 'other' && sourceSport ? { source_sport: String(sourceSport).slice(0, 64) } : {}),
     ...(isGym && summary.calories != null ? { calories: summary.calories } : {}),
-    track_id: isGym || isRun || isSwim ? null : trackId || null,
+    track_id: isGym || nonRide ? null : trackId || null,
     ride_type: isGym ? null : rideType || null,
-    chainring: !isGym && !isRun && !isSwim && chainring ? parseInt(chainring) : null,
-    cog: !isGym && !isRun && !isSwim && cog ? parseInt(cog) : null,
+    chainring: !isGym && !nonRide && chainring ? parseInt(chainring) : null,
+    cog: !isGym && !nonRide && cog ? parseInt(cog) : null,
     crank_length_mm: crankLengthMm,
     activity_date: activityDate,
     start_time: summary.start_time ?? null,

@@ -7,7 +7,7 @@
 // Env (hosting settings, never committed): GARMIN_CLIENT_ID, GARMIN_CLIENT_SECRET (+ GARMIN_WEBHOOK_TOKEN).
 
 import { ImportError } from './importErrors.js'
-import { sportFromGarminType, sportInfo } from '../sportType.js'
+import { sportFromFit, sportFromGarminType, sportInfo } from '../sportType.js'
 import {
   garminSportFromSummary,
   garminUserApiBase,
@@ -256,10 +256,14 @@ export function createGarminProvider({ service, userId, accessToken, fetchImpl =
       if (!parsed?.success) await fail(`The Garmin file of activity ${id} could not be analysed.`)
 
       // The pushed Appendix A type names the flavour (MTB, gravel, trail run...); the file's own sport is the fallback.
-      const sport = sportFromGarminType(ev.activity_type) || garminSportFromSummary(parsed.summary)
+      // A generic pushed type (Other) defers to a more specific sport in the file.
+      const typed = sportFromGarminType(ev.activity_type)
+      const fileSport = sportFromFit(parsed.summary)
+      const sport = typed && typed !== 'other' ? typed : fileSport && fileSport !== 'other' ? fileSport : typed || garminSportFromSummary(parsed.summary)
+      const sourceSport = sport === 'other' ? (typed ? ev.activity_type : parsed.summary?.sport) || null : null
       const kind = sport ? sportInfo(sport).activityType : 'skip'
-      console.info(`Garmin import: activity ${id} analysed as ${sport ?? 'skip'} (type=${ev.activity_type ?? 'unknown'}, sport=${parsed.summary?.sport ?? 'unknown'}, ${blob.size} bytes)${kind === 'skip' ? ': skipped, not a cycling, running, swimming or gym session' : ''}`)
-      // Settled either way: a file that is neither cycling, running, swimming nor strength is never imported, and one that was
+      console.info(`Garmin import: activity ${id} analysed as ${sport ?? 'skip'} (type=${ev.activity_type ?? 'unknown'}, sport=${parsed.summary?.sport ?? 'unknown'}, ${blob.size} bytes)${kind === 'skip' ? ': skipped, not an activity (transition / motorsport)' : ''}`)
+      // Settled either way: a transition / motorsport file is never imported, and one that was
       // analysed is not downloaded again (the import itself skips duplicates).
       await setStatus(id, { status: kind === 'skip' ? 'skipped' : 'imported', last_error: null })
       if (kind === 'skip') return { skip: true }
@@ -267,6 +271,7 @@ export function createGarminProvider({ service, userId, accessToken, fetchImpl =
       const ride = eventToRide(ev)
       return {
         sport,
+        ...(sourceSport ? { sourceSport } : {}),
         ...(kind === 'gym' ? { activityType: 'gym', strength: parsed.strength } : {}),
         title: null,
         startDateLocal: ride.start_date_local,

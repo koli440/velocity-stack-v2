@@ -19,6 +19,9 @@ export const FITNESS_RANGES = Object.freeze([
   { key: '6m', label: '6 months', days: 182 },
   { key: '1y', label: '1 year', days: 365 },
 ])
+/** Activity types scored from power / heart rate (gym sessions have their own model and an opt-out). */
+export const FITNESS_ENDURANCE_TYPES = Object.freeze(['ride', 'run', 'swim', 'ski', 'skate', 'other'])
+
 export const FITNESS_ACTIVITY_COLUMNS =
   'id, activity_date, activity_type, gym_load_model, training_load, moving_time_s, elapsed_time_s, duration_sec, avg_hr, lt2_hr_at_activity'
 
@@ -212,7 +215,7 @@ export function fitnessSummary(days, today, firstDay = null) {
 /** Activity rows for the series, newest window only (`days` + warm-up), paginated past the 1000-row cap. */
 export async function fetchFitnessActivities(client, { userId, days = 365, now = new Date(), pageSize = 1000, includeGym = true } = {}) {
   if (!userId) return { data: [], firstDay: null, error: null }
-  const types = includeGym ? ['ride', 'run', 'swim', 'gym'] : ['ride', 'run', 'swim']
+  const types = includeGym ? [...FITNESS_ENDURANCE_TYPES, 'gym'] : FITNESS_ENDURANCE_TYPES
   const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days - WARMUP_DAYS).toISOString()
   const rows = []
   for (let from = 0; ; from += pageSize) {
@@ -233,7 +236,7 @@ export async function fetchFitnessActivities(client, { userId, days = 365, now =
     .from('activities')
     .select('activity_date')
     .eq('user_id', userId)
-    .in('activity_type', ['ride', 'run', 'swim'])
+    .in('activity_type', FITNESS_ENDURANCE_TYPES)
     .order('activity_date', { ascending: true })
     .limit(1)
   if (firstError) return { data: [], firstDay: null, error: firstError }

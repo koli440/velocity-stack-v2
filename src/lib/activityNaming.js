@@ -233,6 +233,37 @@ export const TITLE_POOLS = Object.freeze({
     'Stroke Stories', 'Float On Workout', 'Waves of Effort', 'Surface Tension Session', 'Hold Your Breath Hour',
     'Splashdown Specials', 'Gills Optional',
   ],
+  // ---- Nordic skiing
+  ski_generic: [
+    'Glide and Seek', 'Pole Position', 'Kick and Glide Club', 'Snow Miles Banked', 'Wax On, Wax Off',
+    'Track Setter Approved', 'Double Pole Diaries', 'Frosty Lungs Edition', 'Herringbone Hustle', 'Corduroy Cruise',
+    'Skating on Skis', 'Grip Wax Gamble', 'Winter Engine Room', 'Fresh Tracks Only', 'Snowplough Not Required',
+    'Classic Moves', 'V2 Vibes', 'Cold Toes, Warm Heart', 'Nordic Noodle Legs', 'Ski Trail Therapy',
+    'Upper Body Wake-Up Call', 'Snow Way Back',
+  ],
+  ski_roller: [
+    'Summer Snow Simulator', 'Asphalt Glide', 'Roller Ski Rodeo', 'Wheels on Skis', 'Dry Land Nordic',
+    'Pavement Poling', 'No Snow, No Problem', 'Rolling Thunder Poles', 'Tarmac Track Setter', 'Pole Clatter Concert',
+    'Off-Season Glide', 'Wheely Good Session', 'Ski Without Snow', 'Summer Kick and Glide', 'Road Skier Report',
+    'Bitumen Ballet', 'Asphalt Ascent', 'Rolling Ski Republic', 'Poles on Pavement', 'Hot Day, Cold Sport',
+    'Rubber Wheel Rhythm', 'The Dry Run',
+  ],
+  // ---- skating
+  skate_generic: [
+    'Ice Ice Baby Steps', 'Blade Runner Lite', 'Rink Rat Report', 'Crossovers and Confidence', 'Frozen Laps',
+    'Edge Work Edition', 'Glide Like Nobody Is Watching', 'Zamboni Approved', 'Cold Floor Cardio', 'Slippery Business',
+    'Ice Time Logged', 'Toe Pick Tales', 'Smooth Operator on Ice', 'Chill Session', 'Sharpened and Ready',
+    'Ice Dancer in Training', 'Lap of the Frozen Lake', 'Skate Expectations', 'Cool Runnings', 'Blades of Glory Lite',
+    'Ice Cold Intervals', 'Rink and Repeat',
+  ],
+  // ---- other sports
+  other_generic: [
+    'Something Different', 'Cross-Training Chronicles', 'Off the Bike Adventure', 'Change of Scenery', 'Plan B Workout',
+    'Variety Pack', 'Not a Bike Ride', 'Side Quest Session', 'Alternative Motion', 'Cross-Train Express',
+    'Different Muscles Day', 'Mixing It Up', 'The Other Thing', 'Bonus Movement', 'Active Detour',
+    'Wildcard Workout', 'Bike Free Zone', 'Out and About', 'Moving Is Moving', 'Fresh Legs Elsewhere',
+    'New Sport Who Dis', 'Cross Pollination',
+  ],
   // ---- gym
   gym_short: [
     'Quick Pump', 'Iron Snack', 'Lunch Break Lifts', 'Express Iron', 'Speed Dating with Dumbbells',
@@ -269,7 +300,7 @@ export const TITLE_POOLS = Object.freeze({
 const SOURCE_WORDS = 'garmin|strava|wahoo|intervals(?:\\.icu)?|srm|elemnt|zwift|app|partner'
 const DAYPART = 'morning|lunch|afternoon|evening|night|midday'
 const ACTIVITY_WORDS =
-  'ride|run|workout|walk|weight training|strength training|strength|virtual ride|virtual run|e-?bike ride|ebike ride|mountain bike ride|gravel ride|trail run|cycling|running|indoor cycling|road cycling|gravel cycling|mountain biking|treadmill running|trail running|indoor running|track running|swim|swimming|pool swim|lap swimming|open water swim|open water swimming|activity|session|gym session|track session'
+  'ride|run|workout|walk|weight training|strength training|strength|virtual ride|virtual run|e-?bike ride|ebike ride|mountain bike ride|gravel ride|trail run|cycling|running|indoor cycling|road cycling|gravel cycling|mountain biking|treadmill running|trail running|indoor running|track running|swim|swimming|pool swim|lap swimming|open water swim|open water swimming|activity|session|gym session|track session|nordic ski|nordic skiing|cross country skiing|cross-country skiing|backcountry ski|backcountry skiing|roller ski|roller skiing|skate skiing|classic skiing|ice skate|ice skating|skating|skate|hike|hiking|yoga|rowing|elliptical|other'
 const GENERIC_PATTERNS = [
   new RegExp(`^(?:${SOURCE_WORDS})\\s+(?:sync|gym session|activity|ride|run|swim|import)$`, 'i'),
   new RegExp(`^(?:(?:${DAYPART})\\s+)?(?:${ACTIVITY_WORDS})$`, 'i'),
@@ -434,6 +465,11 @@ const RIDE_FLAVOUR_POOL = {
 /** Which title pool fits this activity: { pool, alt } where alt is the flavour pool a seeded coin can pick instead. */
 export function chooseCategory({ activityType = 'ride', sport = null, rideType = null, summary = {}, ftpWatts = null, timeSeries = null }) {
   if (activityType === 'gym' || sport === 'gym') return { pool: gymCharacter({ summary }), alt: null }
+  if (activityType === 'ski' || ['nordic_ski', 'skate_ski', 'backcountry_ski', 'roller_ski'].includes(sport)) {
+    return { pool: sport === 'roller_ski' ? 'ski_roller' : 'ski_generic', alt: null }
+  }
+  if (activityType === 'skate' || sport === 'ice_skate') return { pool: 'skate_generic', alt: null }
+  if (activityType === 'other' || sport === 'other') return { pool: 'other_generic', alt: null }
   if (activityType === 'swim' || ['pool_swim', 'open_water_swim'].includes(sport)) {
     return { pool: swimCharacter({ sport, summary }), alt: null }
   }

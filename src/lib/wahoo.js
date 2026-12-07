@@ -130,7 +130,8 @@ export function localStamp(startsIso, timeZone) {
 export function isImportableWorkout(w) {
   const s = w?.workout_summary
   if (isWahooGymWorkout(w)) return s?.manual !== true
-  return (isWahooCyclingWorkout(w) || isWahooRunWorkout(w) || isWahooSwimWorkout(w)) && !!s?.file?.url && s.manual !== true
+  // Every sport (rides, runs, swims, Nordic skiing, skating and Other), as long as Wahoo recorded a file.
+  return Boolean(sportFromWahoo(w?.workout_type_id)) && !!s?.file?.url && s.manual !== true
 }
 
 /** Wahoo workout (with embedded workout_summary) -> the shared "ride" shape used by selectNewRides. */
@@ -148,6 +149,7 @@ export function mapWahooWorkout(w) {
     average_watts: num(s.power_avg),
     file_url: s.file?.url || null,
     sport: sportFromWahoo(w.workout_type_id),
+    ...(sportFromWahoo(w.workout_type_id) === 'other' ? { source_sport: String(w.workout_type_id) } : {}),
     ...(isWahooGymWorkout(w)
       ? {
           activity_type: 'gym',

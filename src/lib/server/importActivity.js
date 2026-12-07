@@ -117,6 +117,7 @@ export async function importActivity({
     trackId: isGym ? null : options.trackId || null,
     activityType,
     rideType: storedRideType,
+    sourceSport: prepared.sourceSport ?? null,
     chainring,
     cog,
     crankLengthMm: prof.crank_length_mm || 165.0,

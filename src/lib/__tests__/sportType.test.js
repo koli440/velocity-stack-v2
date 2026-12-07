@@ -116,15 +116,19 @@ test('runs link to run planned workouts only', () => {
   assert.deepEqual(linkableActivities(rw, [rw], events).map((e) => e.id), ['e'])
 })
 
-test('listings tag the canonical sport and include runs and flavours', () => {
-  const s = filterStravaActivities([{ id: 1, sport_type: 'MountainBikeRide' }, { id: 2, sport_type: 'TrailRun' }, { id: 3, sport_type: 'Walk' }, { id: 4, sport_type: 'EMountainBikeRide' }])
-  assert.deepEqual(s.map((a) => [a.id, a.sport]), [[1, 'mtb'], [2, 'trail_run'], [4, 'ebike']])
-  const i = filterActivities([{ id: 'a', type: 'GravelRide' }, { id: 'b', type: 'Run' }, { id: 'c', type: 'Walk' }, { id: 'd', type: 'WeightTraining' }])
-  assert.deepEqual(i.map((a) => [a.id, a.sport]), [['a', 'gravel'], ['b', 'run'], ['d', 'gym']])
+test('listings tag the canonical sport and include runs, flavours, skiing, skating and Other', () => {
+  const s = filterStravaActivities([{ id: 1, sport_type: 'MountainBikeRide' }, { id: 2, sport_type: 'TrailRun' }, { id: 3, sport_type: 'Walk' }, { id: 4, sport_type: 'EMountainBikeRide' }, { id: 5, sport_type: 'NordicSki' }, { id: 6, sport_type: 'IceSkate' }, { id: 7 }])
+  assert.deepEqual(s.map((a) => [a.id, a.sport]), [[1, 'mtb'], [2, 'trail_run'], [3, 'other'], [4, 'ebike'], [5, 'nordic_ski'], [6, 'ice_skate']])
+  assert.equal(s[2].source_sport, 'Walk')
+  const i = filterActivities([{ id: 'a', type: 'GravelRide' }, { id: 'b', type: 'Run' }, { id: 'c', type: 'Walk' }, { id: 'd', type: 'WeightTraining' }, { id: 'e', type: 'RollerSki' }])
+  assert.deepEqual(i.map((a) => [a.id, a.sport]), [['a', 'gravel'], ['b', 'run'], ['c', 'other'], ['d', 'gym'], ['e', 'roller_ski']])
   const w = filterWahooRides([
     { id: 1, workout_type_id: 13, workout_summary: { file: { url: 'u' } } },
     { id: 2, workout_type_id: 1, workout_summary: { file: { url: 'u' } } },
-    { id: 3, workout_type_id: 99, workout_summary: { file: { url: 'u' } } },
+    { id: 3, workout_type_id: 66, workout_summary: { file: { url: 'u' } } },
+    { id: 4, workout_type_id: 30, workout_summary: { file: { url: 'u' } } },
+    { id: 5, workout_type_id: 17, workout_summary: { file: { url: 'u' } } },
   ])
-  assert.deepEqual(w.map((x) => [x.id, x.sport]), [['1', 'mtb'], ['2', 'run']])
+  assert.deepEqual(w.map((x) => [x.id, x.sport]), [['1', 'mtb'], ['2', 'run'], ['3', 'other'], ['4', 'nordic_ski']])
+  assert.equal(w[2].source_sport, '66')
 })

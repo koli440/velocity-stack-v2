@@ -54,13 +54,16 @@ test('token expiry decision and token mapping', () => {
 test('rides are filtered and mapped from the Strava list', () => {
   const rides = filterStravaRides([
     { id: 1, sport_type: 'Ride', name: 'A', start_date: '2026-10-01T08:00:00Z', start_date_local: '2026-10-01T10:00:00Z', elapsed_time: 3600 },
-    { id: 2, type: 'Walk' },
+    { id: 2 },
     { id: 3, sport_type: 'VirtualRide' },
+    { id: 4, type: 'Walk' },
   ])
-  assert.deepEqual(rides.map((r) => r.id), [1, 3])
+  assert.deepEqual(rides.map((r) => r.id), [1, 3, 4])
   assert.equal(rides[0].start_date_local, '2026-10-01T10:00:00')
   assert.equal(rides[0].start_time, '2026-10-01T08:00:00Z')
-  assert.equal(isStravaRide({ type: 'Walk' }), false)
+  assert.equal(isStravaRide({ type: 'Walk' }), true)
+  assert.equal(isStravaRide({}), false)
+  assert.equal(isStravaRide({ sport_type: 'WeightTraining' }), false)
 })
 
 test('streams are resampled to 1 Hz and mapped for analyzeStreams', () => {
@@ -175,7 +178,7 @@ test('Strava provider: 429 and 401 map to rate-limit / auth errors; headers thro
   assert.equal(calls, 1)
 })
 
-test('Strava provider fetchActivity maps start/elapsed from the detail and rejects non-rides', async () => {
+test('Strava provider fetchActivity maps start/elapsed from the detail, imports Other from the summary, rejects untyped', async () => {
   const detail = { id: 7, name: 'Morning', sport_type: 'Ride', start_date: '2026-10-01T08:00:00Z', start_date_local: '2026-10-01T10:00:00Z', elapsed_time: 5 }
   const streams = { time: { data: [0, 1, 2] }, watts: { data: [100, 100, 100] } }
   const fetchImpl = async (url) => new Response(JSON.stringify(String(url).includes('/streams') ? streams : detail))
@@ -183,8 +186,20 @@ test('Strava provider fetchActivity maps start/elapsed from the detail and rejec
   assert.equal(out.summary.start_time, '2026-10-01T08:00:00Z')
   assert.equal(out.summary.elapsed_time_s, 5)
   assert.equal(out.title, 'Morning')
-  const runFetch = async () => new Response(JSON.stringify({ ...detail, sport_type: 'Walk' }))
-  await assert.rejects(createStravaProvider({ accessToken: 't', fetchImpl: runFetch }).fetchActivity(7, {}), { status: 422 })
+  const untyped = async () => new Response(JSON.stringify({ ...detail, sport_type: undefined }))
+  await assert.rejects(createStravaProvider({ accessToken: 't', fetchImpl: untyped }).fetchActivity(7, {}), { status: 422 })
+  const walkFetch = async (url) =>
+    String(url).includes('/streams') ? new Response('{}', { status: 404 }) : new Response(JSON.stringify({ ...detail, sport_type: 'Walk', elapsed_time: 1800, moving_time: 1700, average_heartrate: 100 }))
+  const walk = await createStravaProvider({ accessToken: 't', fetchImpl: walkFetch }).fetchActivity(7, {})
+  assert.equal(walk.activityType, 'other')
+  assert.equal(walk.sport, 'other')
+  assert.equal(walk.sourceSport, 'Walk')
+  assert.equal(walk.summary.avg_hr, 100)
+  const skiFetch = async (url) =>
+    String(url).includes('/streams') ? new Response('{}', { status: 404 }) : new Response(JSON.stringify({ ...detail, sport_type: 'NordicSki', elapsed_time: 3600 }))
+  const ski = await createStravaProvider({ accessToken: 't', fetchImpl: skiFetch }).fetchActivity(7, {})
+  assert.equal(ski.activityType, 'ski')
+  assert.equal(ski.sport, 'nordic_ski')
 })
 
 test('webhook: activity create triggers a sync once; unknown athletes and deletes are ignored', async () => {
