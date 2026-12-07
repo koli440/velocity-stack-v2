@@ -136,34 +136,36 @@ export function createMcpData({ service, tokenHash, userId }) {
           .gte('activity_date', `${from}T00:00:00Z`).lt('activity_date', `${nextDay(to)}T00:00:00Z`)
           .order('activity_date', { ascending: false }).limit(limit)
       ) || []
-      const [linked, gym] = await Promise.all([
+      const [linked, gym, lt] = await Promise.all([
         linkedPlanned(rows.map((r) => r.id)),
         gymLines(rows.filter((r) => r.activity_type === 'gym').map((r) => r.id)),
+        ltHistoryFor(rows),
       ])
       return rows.map((r) => {
-        const view = activitySummaryView(r, linked.get(r.id))
+        const view = activitySummaryView(r, linked.get(r.id), lt)
         return r.activity_type === 'gym' ? { ...view, gym_exercises: gym.get(r.id) || null } : view
       })
     },
 
     async getActivity(id, { splitMinutes }) {
-      const cols = `${ACTIVITY_SUMMARY_COLUMNS}, time_series, ${ZONE_SNAPSHOT_COLUMN}, ${LT_SNAPSHOT_COLUMNS.join(', ')}`
+      const cols = `${ACTIVITY_SUMMARY_COLUMNS}, time_series, ${ZONE_SNAPSHOT_COLUMN}, ${LT_SNAPSHOT_COLUMNS.filter((c) => c !== 'lt2_hr_at_activity').join(', ')}`
       const a = check(await service.from('activities').select(cols).eq('id', id).eq('user_id', userId).maybeSingle())
       if (!a) return null
       const isGym = a.activity_type === 'gym'
-      const [curves, runs, linked, gymDetail, gymEdited] = await Promise.all([
+      const [curves, runs, linked, gymDetail, gymEdited, lt] = await Promise.all([
         service.from('activity_curves').select('curve_type, data').eq('activity_id', id),
         service.from('template_executions').select(RUN_COLUMNS).eq('activity_id', id).eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
         linkedPlanned([id], true),
         isGym ? fetchGymDetail(service, id) : null,
         isGym ? gymEditStamp(id) : null,
+        ltHistoryFor([a]),
       ])
       const curveMap = Object.fromEntries((curves.data || []).map((c) => [c.curve_type, c.data]))
       const zones = zonesFromActivity(a)
       const watts = Array.isArray(a.time_series?.watts) ? a.time_series.watts : null
       const plan = linked.get(id) || null
       return {
-        ...activitySummaryView(a, plan),
+        ...activitySummaryView(a, plan, lt),
         planned_workout: plan ? {
           id: plan.id, title: plan.title, date: plan.workout_date, discipline: plan.discipline, structure: plan.structure_dsl || null, description: plan.description || '',
           ...(plan.discipline === 'gym' ? { exercises: plannedGymView(plan.gym_exercises) } : {}),
@@ -208,6 +210,14 @@ export function createMcpData({ service, tokenHash, userId }) {
       const today = localDayKey(new Date())
       return { today, include_gym: includeGym, ...fitnessView(fitnessSummary(daily, today, acts.firstDay), days) }
     },
+  }
+
+  /** LT history, read only when an activity needs a heart-rate load estimate without its own LT2 snapshot. */
+  async function ltHistoryFor(rows) {
+    const needed = rows.some((r) => r.activity_type !== 'gym' && r.training_load == null && r.lt2_hr_at_activity == null)
+    if (!needed) return []
+    const { history, error } = await fetchLtHistory(service, userId)
+    return error ? [] : history
   }
 
   async function linkedPlanned(activityIds, full = false) {

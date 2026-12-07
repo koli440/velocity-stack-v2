@@ -18,7 +18,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatTime } from '../lib/dateFormat'
 import { supabase } from '../lib/supabase'
-import { activityLtSummary } from '../lib/lactateThresholds'
+import { activityLtSummary, fetchLtHistory } from '../lib/lactateThresholds'
 import { formatZoneRange, zoneBreakdown, zonesFromActivity } from '../lib/powerZones'
 import { weightFromActivity } from '../lib/weightHistory'
 import { ftpFromActivity } from '../lib/ftpHistory'
@@ -26,6 +26,8 @@ import { wattsPerKg } from '../lib/wkg'
 import Icon from './Icon'
 import { activityLoad } from '../lib/fitnessForm'
 import { formatSwimDistance, formatSwimPace } from '../lib/swim'
+
+const HR_LOAD_TYPES = ['run', 'swim', 'ski', 'skate', 'other']
 
 function formatDuration(totalSeconds) {
   if (totalSeconds == null) return '—'
@@ -178,6 +180,18 @@ export default function ActivityMetricsGrid({ activity, curvesMap = {}, masterCu
   const hasFtp = activity?.intensity_factor != null && activity?.training_load != null
   const speedHint = speedSourceHint(activity?.speed_source)
   const ltSummary = useMemo(() => activityLtSummary(activity), [activity])
+  // LT history for the heart-rate load estimate when the activity has no LT2 snapshot (threshold set later),
+  // exactly what the Fitness page uses. RLS returns nothing for activities the viewer may not see thresholds of.
+  const [ltHistory, setLtHistory] = useState([])
+  const needsLtHistory = Boolean(activity?.user_id) && activity?.activity_type !== 'gym' && activity?.training_load == null && activity?.lt2_hr_at_activity == null
+  useEffect(() => {
+    if (!needsLtHistory) return undefined
+    let cancelled = false
+    fetchLtHistory(supabase, activity.user_id)
+      .then(({ history }) => { if (!cancelled) setLtHistory(history || []) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [needsLtHistory, activity?.user_id])
 
   // Historical maxima for the comparison badge (see former BenchmarkCards)
   const powerMaster5s = masterCurves?.Power?.['5s'] ?? null
@@ -333,14 +347,25 @@ export default function ActivityMetricsGrid({ activity, curvesMap = {}, masterCu
   if (!activity) return null
 
   const isSwim = activity.activity_type === 'swim'
+  // Runs, swims, Nordic skiing, skating and Other have no cycling FTP load: show the load the
+  // Fitness page and calendar count (activityLoad), never the "Set FTP" hint.
+  // Rides without a power load (no FTP, no power) fall back to the same estimate.
+  const hrLoaded = HR_LOAD_TYPES.includes(activity.activity_type) || (activity.activity_type !== 'gym' && activity.training_load == null)
+  const hrLoad = hrLoaded ? activityLoad(activity, ltHistory) : null
+  const hrLoadMetric = (m) => ({
+    ...m,
+    value: hrLoad ? `${hrLoad.estimated ? '~' : ''}${Math.round(hrLoad.load)}` : '—',
+    hint: hrLoad ? (hrLoad.estimated ? 'Estimated from heart rate' : undefined) : 'Needs heart rate and an LT2 heart rate (or FTP for power)',
+  })
   const swimIds = ['start_time', 'distance', 'swim_pace', 'moving_time', 'elapsed_time', 'training_load', 'avg_hr', 'max_hr']
   const swimDist = isSwim ? formatSwimDistance(activity.distance_m) : null
   const swimPace = isSwim ? formatSwimPace(activity.distance_m, activity.moving_time_s) : null
+  const withLoad = hrLoaded ? metrics.map((m) => (m.id === 'training_load' ? hrLoadMetric(m) : m)) : metrics
   const shown = isSwim
-    ? metrics
+    ? withLoad
         .filter((m) => swimIds.includes(m.id))
-        .map((m) => (m.id === 'distance' ? { ...m, value: swimDist ? `${swimDist.value} ${swimDist.unit}` : '—' } : m.id === 'training_load' ? { ...m, value: (activity.training_load ?? activityLoad(activity)?.load) != null ? Math.round(activity.training_load ?? activityLoad(activity).load) : '—', hint: undefined } : m))
-    : metrics
+        .map((m) => (m.id === 'distance' ? { ...m, value: swimDist ? `${swimDist.value} ${swimDist.unit}` : '—' } : m))
+    : withLoad
   if (isSwim) {
     const at = shown.findIndex((m) => m.id === 'distance')
     shown.splice(at + 1, 0, { id: 'swim_pace', group: 'Time & Distance', label: 'Pace /100 m', value: swimPace || '—' })

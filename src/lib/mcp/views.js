@@ -1,6 +1,8 @@
 // Pure output shaping for the MCP tools (docs/mcp.md): compact, GPS-free views of activities, splits, template
 // results and fitness. No I/O.
 
+import { activityLoad } from '../fitnessForm.js'
+
 const num = (v) => {
   if (v === null || v === undefined || v === '') return null
   const n = Number(v)
@@ -11,11 +13,19 @@ const round = (v, d = 0) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** 
 export const ACTIVITY_SUMMARY_COLUMNS =
   'id, title, description, activity_date, activity_type, ride_type, track_id, elapsed_time_s, moving_time_s, duration_sec, distance_m, ' +
   'avg_speed_kmh, max_speed_kmh, avg_power_w, max_power_w, normalized_power_w, intensity_factor, training_load, avg_hr, max_hr, ' +
-  'avg_cadence_rpm, elevation_gain_m, calories, ftp_at_activity_w, weight_at_activity_kg, source'
+  'avg_cadence_rpm, elevation_gain_m, calories, ftp_at_activity_w, weight_at_activity_kg, source, gym_load_model, lt2_hr_at_activity'
 
-/** One activity row -> compact summary (units in the key names). */
-export function activitySummaryView(a, linked = null) {
+/**
+ * One activity row -> compact summary (units in the key names). `training_load` is the load the Fitness page counts
+ * (activityLoad): the stored power / gym-model value, else the heart-rate estimate (runs, skiing, skating, Other,
+ * rides without FTP), with `training_load_estimated` telling the two apart. `ltHistory` resolves the LT2 HR for
+ * activities without a snapshot.
+ */
+export function activitySummaryView(a, linked = null, ltHistory = []) {
   if (!a) return null
+  // Gym sessions keep their stored value (model estimate) as before.
+  const stored = num(a.training_load)
+  const load = a.activity_type === 'gym' ? (stored == null ? null : { load: stored, estimated: a.gym_load_model != null }) : activityLoad(a, ltHistory)
   const date = typeof a.activity_date === 'string' ? a.activity_date : a.activity_date ? new Date(a.activity_date).toISOString() : null
   return {
     id: a.id,
@@ -36,7 +46,8 @@ export function activitySummaryView(a, linked = null) {
     normalized_power_w: round(num(a.normalized_power_w)),
     max_power_w: round(num(a.max_power_w)),
     intensity_factor: round(num(a.intensity_factor), 2),
-    training_load: round(num(a.training_load)),
+    training_load: load ? round(load.load) : null,
+    training_load_estimated: load ? load.estimated : null,
     avg_hr_bpm: round(num(a.avg_hr)),
     max_hr_bpm: round(num(a.max_hr)),
     avg_cadence_rpm: round(num(a.avg_cadence_rpm)),
