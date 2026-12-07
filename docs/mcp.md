@@ -248,3 +248,6 @@ creation / refresh / suspension, the Claude Code sign-in end to end, tool annota
 `src/lib/__tests__/mcp.test.js`: JSON-RPC handling, planned load = calendar TL (watt-band examples), race and note
 tools, version negotiation, scope filtering and refusal, input
 validation, data-call mapping, error mapping, discovery documents, output views and the migration's grants.
+
+## Activity training load
+`list_activities` / `get_activity` report `training_load` as the load the Fitness page counts (`activityLoad`): the stored power or gym-model value, else the heart-rate estimate (runs, swims, skiing, skating, Other, rides without FTP; LT2 HR from the activity snapshot or the LT history), with `training_load_estimated` telling them apart. No LT2 HR or no average HR: `null`.

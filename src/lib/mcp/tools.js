@@ -505,7 +505,7 @@ export const TOOLS = {
   list_activities: {
     scope: 'activities:read',
     title: 'List activities',
-    description: 'Completed activities (rides, track, runs, gym, ...) between two dates with duration, distance, power, heart rate, training load and the linked planned workout. Gym sessions also list their exercises with sets, reps and weight in one line each (gym_exercises). Newest first.',
+    description: 'Completed activities (rides, track, runs, swims, Nordic skiing, skating, gym, other sports) between two dates with duration, distance, power, heart rate, training load (training_load_estimated = true when it is the heart-rate estimate) and the linked planned workout. Gym sessions also list their exercises with sets, reps and weight in one line each (gym_exercises). Newest first.',
     inputSchema: {
       type: 'object',
       properties: { from: dateProp('First day, YYYY-MM-DD'), to: dateProp('Last day, YYYY-MM-DD'), limit: { type: 'integer', minimum: 1, maximum: MAX_ACTIVITIES, default: 50 } },

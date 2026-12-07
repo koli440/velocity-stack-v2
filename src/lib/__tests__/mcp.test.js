@@ -397,6 +397,34 @@ test('template runs and activities are compact and GPS-free', () => {
   assert.ok(!('time_series' in a))
 })
 
+test('activity training load is the load Fitness counts: stored, else the heart-rate estimate', () => {
+  const day = '2026-12-05T09:00:00+00:00'
+  const stored = activitySummaryView({ id: 'r', activity_date: day, training_load: 91.4, avg_hr: 130, moving_time_s: 3600 })
+  assert.equal(stored.training_load, 91)
+  assert.equal(stored.training_load_estimated, false)
+  // Nordic ski with heart rate only: estimate from the LT2 snapshot.
+  const ski = activitySummaryView({ id: 's', activity_type: 'ski', activity_date: day, training_load: null, avg_hr: 150, lt2_hr_at_activity: 170, moving_time_s: 3600 })
+  assert.equal(ski.training_load, Math.round((150 / 170) ** 2 * 100))
+  assert.equal(ski.training_load_estimated, true)
+  // No snapshot: the LT history valid on the day is used (threshold set after the activity was imported).
+  const history = [{ effective_from: '2026-01-01', lt2_hr: 170 }]
+  const other = activitySummaryView({ id: 'o', activity_type: 'other', activity_date: day, avg_hr: 150, moving_time_s: 3600 }, null, history)
+  assert.equal(other.training_load, 78)
+  // A ride without FTP but with heart rate gets the same estimate.
+  const ride = activitySummaryView({ id: 'x', activity_date: day, normalized_power_w: 205, avg_hr: 150, moving_time_s: 3600 }, null, history)
+  assert.equal(ride.training_load, 78)
+  assert.equal(ride.training_load_estimated, true)
+  // No LT2 HR anywhere: no load, as on the Fitness page.
+  const none = activitySummaryView({ id: 'n', activity_type: 'skate', activity_date: day, avg_hr: 150, moving_time_s: 3600 })
+  assert.equal(none.training_load, null)
+  assert.equal(none.training_load_estimated, null)
+  // Gym: the stored value as before (model estimate), never a heart-rate guess.
+  const gym = activitySummaryView({ id: 'g', activity_type: 'gym', activity_date: day, training_load: 47, gym_load_model: 1 })
+  assert.equal(gym.training_load, 47)
+  assert.equal(gym.training_load_estimated, true)
+  assert.equal(activitySummaryView({ id: 'g', activity_type: 'gym', activity_date: day, training_load: null, avg_hr: 120, moving_time_s: 3600 }, null, history).training_load, null)
+})
+
 test('fitness view and small helpers', () => {
   const v = fitnessView({ empty: false, fitness: 50, fatigue: 60, form: -10, status: { label: 'Neutral' }, ramp: 3, rampLevel: null, building: false, estimateShare: 0.123, series: [{ day: 'a', load: 1, fitness: 1, fatigue: 1, form: 0, estimatedLoad: 0 }, { day: 'b', load: 2, fitness: 2, fatigue: 2, form: 0 }] }, 1)
   assert.equal(v.series.length, 1)
