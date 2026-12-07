@@ -99,11 +99,16 @@ export function classifyGarminSport(summary) {
   return sport ? sportInfo(sport).activityType : 'skip'
 }
 
-/** Canonical sport (src/lib/sportType.js) for an analysed .fit summary; a file without a sport is treated as a ride. */
+/**
+ * Canonical sport (src/lib/sportType.js) for an analysed .fit summary; a file without a sport is treated as a ride,
+ * any other named sport (generic included) is Other. Transitions are not activities (null).
+ */
 export function garminSportFromSummary(summary) {
   const fit = sportFromFit(summary)
   if (fit) return fit
-  return String(summary?.sport ?? '') ? null : 'road'
+  const sport = String(summary?.sport ?? '').toLowerCase()
+  if (!sport) return 'road'
+  return sport === 'transition' ? null : 'other'
 }
 
 /** Local wall-clock "YYYY-MM-DDTHH:mm:ss" from epoch seconds plus Garmin's UTC offset in seconds; null without a start. */
@@ -116,7 +121,7 @@ export function localStampFromSeconds(startSeconds, offsetSeconds) {
 
 /**
  * Activity API appendix A name (activityType in the push) -> 'ride' | 'run' | 'gym' | 'skip'; null when absent (decide
- * from the file). Cycling, running and swimming variants are imported; the other sports are not.
+ * from the file). Every sport is imported (unmapped ones as Other); only transitions / motorsports are skipped.
  */
 export function classifyGarminActivityType(activityType) {
   const t = String(activityType ?? '').trim()

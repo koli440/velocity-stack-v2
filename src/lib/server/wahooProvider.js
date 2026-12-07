@@ -269,7 +269,7 @@ export function createWahooProvider({ accessToken, fetchImpl = fetch }) {
         if (res.status === 404) throw new ImportError(`Wahoo workout ${id} was not found.`, 404)
         if (!res.ok) throw new ImportError(`Wahoo API error (${res.status})`, res.status)
         const workout = await res.json()
-        if (!isImportableWorkout(workout)) throw new ImportError(`Wahoo workout ${id} is not a recorded ride, run or swim with a file.`, 422)
+        if (!isImportableWorkout(workout)) throw new ImportError(`Wahoo workout ${id} has no recorded file.`, 422)
         ride = mapWahooWorkout(workout)
       }
 
@@ -330,6 +330,7 @@ export function createWahooProvider({ accessToken, fetchImpl = fetch }) {
       }
       return {
         ...(ride.sport ? { sport: ride.sport } : {}),
+        ...(ride.source_sport ? { sourceSport: ride.source_sport } : {}),
         title: ride.name,
         startDateLocal: ride.start_date_local,
         summary,

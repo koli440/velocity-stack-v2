@@ -28,6 +28,7 @@ export const CALENDAR_ACTIVITY_COLUMNS = [
   'is_race',
   'activity_type',
   'ride_type',
+  'source_sport',
 ].join(', ')
 
 // The masked shared_activities view (coach reads) has no lt2_hr_at_activity; the owner's table does.
@@ -117,7 +118,7 @@ export function activityToEvent(row) {
     kind: 'activity',
     date,
     title: row.title || 'Untitled session',
-    discipline: row.activity_type === 'gym' ? 'gym' : row.activity_type === 'run' ? 'run' : row.activity_type === 'swim' ? 'swim' : row.track_id ? 'track' : 'ride',
+    discipline: ['gym', 'run', 'swim', 'ski', 'skate', 'other'].includes(row.activity_type) ? row.activity_type : row.track_id ? 'track' : 'ride',
     sport: sport.key,
     sportLabel: sport.label,
     sportIcon: sport.icon,
@@ -146,7 +147,7 @@ export function activityToEvent(row) {
  * (velodrome session). Visual only: every ride flavour counts as a ride.
  */
 export const activityChipLabel = (event) =>
-  event?.sportLabel || (event?.discipline === 'gym' ? 'Gym' : event?.discipline === 'track' ? 'Track' : event?.discipline === 'run' ? 'Run' : event?.discipline === 'swim' ? 'Swim' : 'Ride')
+  event?.sportLabel || (event?.discipline === 'gym' ? 'Gym' : event?.discipline === 'track' ? 'Track' : event?.discipline === 'run' ? 'Run' : event?.discipline === 'swim' ? 'Swim' : event?.discipline === 'ski' ? 'Nordic ski' : event?.discipline === 'skate' ? 'Ice skate' : event?.discipline === 'other' ? 'Other' : 'Ride')
 
 /** Groups events by local day key, sorted by time within each day. */
 export function groupEventsByDay(events) {

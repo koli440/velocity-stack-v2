@@ -34,6 +34,22 @@ export function prepareAnalysis(analysis, activityType = null, sportHint = null)
     const isRun = type === 'run' || info?.activityType === 'run'
     const isSwim = !isRun && (type === 'swim' || info?.activityType === 'swim')
     const flavour = isSwim ? swimFlavour(info?.activityType === 'swim' ? sport : 'pool_swim', analysis?.time_series) : null
+    // Nordic skiing, skating and Other keep the full analysis like runs, under their own type and flavour.
+    const other = !isRun && !isSwim ? ['ski', 'skate', 'other'].find((t) => type === t || info?.activityType === t) : null
+    if (other) {
+      const key = info?.activityType === other ? sport : other === 'ski' ? 'nordic_ski' : other === 'skate' ? 'ice_skate' : 'other'
+      return {
+        activityType: other,
+        sport: key,
+        rideType: sportInfo(key).rideType,
+        // The source's own name of an Other sport (provider type, else the FIT sport), shown as its label.
+        sourceSport: other === 'other' ? analysis?.sourceSport ?? summary.sport ?? null : null,
+        summary,
+        curves: analysis?.curves || {},
+        time_series: analysis?.time_series || {},
+        gym: null,
+      }
+    }
     return {
       activityType: isRun ? 'run' : isSwim ? 'swim' : 'ride',
       sport: isSwim ? flavour : isRun ? (info?.activityType === 'run' ? sport : 'run') : sport,

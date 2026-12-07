@@ -22,6 +22,12 @@ export const DETECTED_RIDE_TYPES = Object.freeze([
   { key: 'treadmill_run', label: 'Treadmill run', hasGear: false },
   { key: 'pool_swim', label: 'Pool swim', hasGear: false },
   { key: 'open_water_swim', label: 'Open water swim', hasGear: false },
+  { key: 'nordic_ski', label: 'Nordic ski', hasGear: false },
+  { key: 'skate_ski', label: 'Skate ski', hasGear: false },
+  { key: 'backcountry_ski', label: 'Backcountry ski', hasGear: false },
+  { key: 'roller_ski', label: 'Roller ski', hasGear: false },
+  { key: 'ice_skate', label: 'Ice skate', hasGear: false },
+  { key: 'other', label: 'Other', hasGear: false },
 ])
 const ALL_RIDE_TYPES = [...RIDE_TYPES, ...DETECTED_RIDE_TYPES]
 

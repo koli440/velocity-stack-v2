@@ -216,17 +216,20 @@ test('activity types follow the Activity API appendix', () => {
   assert.equal(classifyGarminActivityType('STRENGTH_TRAINING'), 'gym')
   for (const t of ['MOUNTAIN_BIKING', 'E_BIKE_MOUNTAIN', 'INDOOR_CYCLING', 'HANDCYCLING', 'CYCLOCROSS']) assert.equal(classifyGarminActivityType(t), 'ride', t)
   for (const t of ['RUNNING', 'TRAIL_RUNNING', 'TREADMILL_RUNNING', 'INDOOR_RUNNING', 'RUNNING_V2']) assert.equal(classifyGarminActivityType(t), 'run', t)
-  for (const t of ['WALKING', 'BOATING_V2']) assert.equal(classifyGarminActivityType(t), 'skip', t)
+  for (const t of ['WALKING', 'BOATING_V2', 'RESORT_SKIING_SNOWBOARDING_WS', 'INLINE_SKATING']) assert.equal(classifyGarminActivityType(t), 'other', t)
+  for (const t of ['CROSS_COUNTRY_SKIING_WS', 'SKATE_SKIING_WS', 'BACKCOUNTRY_SKIING', 'ROLLER_SKIING']) assert.equal(classifyGarminActivityType(t), 'ski', t)
+  assert.equal(classifyGarminActivityType('SKATING_WS'), 'skate')
+  for (const t of ['TRANSITION_V2', 'MOTORCYCLING_V2']) assert.equal(classifyGarminActivityType(t), 'skip', t)
   for (const t of ['LAP_SWIMMING', 'SWIMMING', 'OPEN_WATER_SWIMMING']) assert.equal(classifyGarminActivityType(t), 'swim', t)
   assert.equal(classifyGarminActivityType(undefined), null)
 })
 
-test('webhook does not queue sports that are never imported', async () => {
+test('webhook queues every sport but transitions', async () => {
   const sb = fakeSupabase({ connections: [gconn()], garmin_activity_events: [] })
   const f = (id, activityType) => ({ userId: 'g1', summaryId: id, fileType: 'FIT', callbackURL: `https://apis.garmin.com/f/${id}`, activityType })
-  const r = await handleGarminPush(sb, { activityFiles: [f('a', 'WALKING'), f('b', 'MOUNTAIN_BIKING'), f('c', undefined), f('d', 'TRAIL_RUNNING')] })
-  assert.equal(r.activities, 3)
-  assert.deepEqual(sb.db.garmin_activity_events.map((e) => [e.summary_id, e.activity_type]), [['b', 'MOUNTAIN_BIKING'], ['c', null], ['d', 'TRAIL_RUNNING']])
+  const r = await handleGarminPush(sb, { activityFiles: [f('a', 'WALKING'), f('b', 'MOUNTAIN_BIKING'), f('c', undefined), f('d', 'TRAIL_RUNNING'), f('e', 'TRANSITION_V2')] })
+  assert.equal(r.activities, 4)
+  assert.deepEqual(sb.db.garmin_activity_events.map((e) => [e.summary_id, e.activity_type]), [['a', 'WALKING'], ['b', 'MOUNTAIN_BIKING'], ['c', null], ['d', 'TRAIL_RUNNING']])
 })
 
 test('provider settles single-use downloads that answer 410 or 412 instead of retrying', async () => {
@@ -279,7 +282,7 @@ test('a manual virtual cycling file is queued, and pushes are logged without cal
   assert.ok(logs.every((m) => !m.includes('secret-cb')))
 })
 
-test('provider imports MTB and run files with the pushed type, and skips other sports', async () => {
+test('provider imports every sport with the pushed type, Other with its name, and skips transitions', async () => {
   const ev = (type) => ({ user_id: 'u1', summary_id: 's1', callback_url: 'https://apis.garmin.com/f/1', start_time_s: 1000, attempts: 0, status: 'pending', activity_type: type })
   const run = async (type, fit) => {
     const sb = fakeSupabase({ garmin_activity_events: [ev(type)] })
@@ -300,8 +303,22 @@ test('provider imports MTB and run files with the pushed type, and skips other s
   const open = await run('OPEN_WATER_SWIMMING', { sport: 'swimming', sub_sport: 'open_water' })
   assert.equal(open.r.sport, 'open_water_swim')
   const walk = await run('WALKING', { sport: 'walking' })
-  assert.equal(walk.r.skip, true)
-  assert.equal(walk.status, 'skipped')
+  assert.equal(walk.r.sport, 'other')
+  assert.equal(walk.r.sourceSport, 'WALKING')
+  assert.equal(walk.status, 'imported')
+  const skate = await run('SKATE_SKIING_WS', { sport: 'cross_country_skiing', sub_sport: 'skate_skiing' })
+  assert.equal(skate.r.sport, 'skate_ski')
+  const ice = await run(null, { sport: 'ice_skating' })
+  assert.equal(ice.r.sport, 'ice_skate')
+  // A generic pushed type defers to the file's own sport.
+  const generic = await run('OTHER', { sport: 'cross_country_skiing' })
+  assert.equal(generic.r.sport, 'nordic_ski')
+  const rowing = await run(null, { sport: 'rowing' })
+  assert.equal(rowing.r.sport, 'other')
+  assert.equal(rowing.r.sourceSport, 'rowing')
+  const transition = await run('TRANSITION_V2', { sport: 'transition' })
+  assert.equal(transition.r.skip, true)
+  assert.equal(transition.status, 'skipped')
 })
 
 test('garmin zones and LT steps use the rider own zone setup as absolute watts', () => {

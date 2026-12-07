@@ -13,7 +13,7 @@
 import { analyzeStreams } from '../streamAnalysis.js'
 import { ImportError } from './importErrors.js'
 import { isGymSportType } from '../activityType.js'
-import { isSwimRideType, sportFromIntervals } from '../sportType.js'
+import { isSummarySport, sportFromIntervals, sportInfo } from '../sportType.js'
 import { gymSummaryFromMeta } from '../gymAnalysis.js'
 import { newestFirst, rideTimeMs } from '../syncPlan.js'
 
@@ -187,6 +187,7 @@ export function createIntervalsProvider({ athleteId, apiKey, accessToken, fetchI
       const typeField = {
         ...(activityType === 'gym' ? { activityType } : {}),
         ...(sport ? { sport } : {}),
+        ...(sport === 'other' && meta?.type ? { sourceSport: meta.type } : {}),
       }
       // Summary-only fallback for gym sessions without a file or streams (manual entries).
       const gymFallback = () => {
@@ -233,12 +234,12 @@ export function createIntervalsProvider({ athleteId, apiKey, accessToken, fetchI
       const analyzed = analyzeStreams(streamsData, gearing)
       if (!analyzed) {
         if (activityType === 'gym') return gymFallback()
-        if (isSwimRideType(sport)) {
-          // Pool swims often have no streams: keep distance, time and heart rate from the activity metadata.
+        if (isSummarySport(sport)) {
+          // Pool swims, manual entries and other sports without streams: keep distance, time and heart rate.
           const m = gymFallback()
           const { activity_type: _t, ...base } = m.summary
           const dist = Number(meta?.distance)
-          return { ...m, activityType: 'swim', sport, summary: { ...base, ...(Number.isFinite(dist) && dist > 0 ? { distance_m: dist } : {}) } }
+          return { ...m, ...typeField, activityType: sportInfo(sport).activityType, sport, summary: { ...base, ...(Number.isFinite(dist) && dist > 0 ? { distance_m: dist } : {}) } }
         }
         throw new ImportError(`No data is available in Intervals.icu for ride ${actId}.`, 404)
       }

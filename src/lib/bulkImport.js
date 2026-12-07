@@ -213,6 +213,7 @@ export async function importSingleFitFile({
       timeSeries: prepared.time_series,
       curvesData: prepared.curves,
       activityType: prepared.activityType,
+      sourceSport: prepared.sourceSport ?? null,
       rideType,
       rawFileUrl,
       fileSha256,
