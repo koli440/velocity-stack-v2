@@ -93,6 +93,7 @@ Riders with long Strava histories are pointed to the data-export ZIP import on t
 ## Failures and health
 Each card shows a health line (Syncing normally / Sync looks delayed after 60 min / Sync stopped) and the last error.
 - Invalid Intervals.icu key, revoked or invalid Strava grant: status `error`, automatic sync stops; use **Reconnect**.
+- Strava athlete capacity reached (token exchange answers 403 "Limit of connected athletes exceeded"): the callback redirects with `?strava=capacity`, and the card points to Garmin, Wahoo, Intervals.icu and the export-ZIP import. The app stays on Strava's 10-athlete Standard tier (decision 2026-12-08: no capacity request, because the June 2026 API Policy would require Strava rides to be owner-only, kept out of coach views and the Claude connector, and cached for at most 7 days).
 - Strava rate limit or other transient errors: shown as "Last sync issue", retried automatically.
 - Not configured on this deployment (missing env vars): the Strava card says so; the run endpoints answer 503.
 

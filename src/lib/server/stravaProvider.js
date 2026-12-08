@@ -90,8 +90,22 @@ export async function exchangeCode(code, { fetchImpl = fetch } = {}) {
     { client_id: clientId, client_secret: clientSecret, code, grant_type: 'authorization_code' },
     fetchImpl
   )
+  if (isAthleteLimit(res.status, body)) throw new StravaAthleteLimitError()
   if (!res.ok || !tokensToColumns(body)) throw new ImportError('Strava did not accept the authorization.', 400)
   return body
+}
+
+/** Strava refuses new riders once the app's athlete capacity is reached (403 "Limit of connected athletes exceeded"). */
+export class StravaAthleteLimitError extends ImportError {
+  constructor() {
+    super('Strava has no room for more riders on this app.', 403)
+    this.name = 'StravaAthleteLimitError'
+  }
+}
+
+export function isAthleteLimit(status, body) {
+  if (status !== 403 && status !== 429) return false
+  return /limit of connected athletes|athlete.{0,20}limit|limit.{0,20}athlete/i.test(JSON.stringify(body ?? ''))
 }
 
 /** Refresh tokens. Revoked/invalid grants throw StravaAuthError (fatal). */

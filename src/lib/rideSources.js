@@ -41,7 +41,10 @@ export const RIDE_SOURCES = [
     name: 'Strava',
     kind: 'connect',
     status: 'available',
-    blurb: 'Secondary source: Strava limits how much its API may be read, so use a direct source above when you can.',
+    blurb: 'Secondary source with limited spots: Strava caps how many riders one app may connect and how much may be read. Use a direct source above, and import your Strava history from the export ZIP.',
+    limited: true,
+    href: '/import/strava',
+    hrefLabel: 'Import Strava history (export ZIP)',
   },
 ]
 

@@ -48,6 +48,7 @@ export async function GET(req) {
     await ensureStravaWebhook(service, origin).catch((err) => console.warn('Strava webhook setup:', err?.message))
     return back('connected')
   } catch (err) {
+    if (err?.name === 'StravaAthleteLimitError') return back('capacity')
     console.warn('Strava callback failed:', err?.message)
     return back('error')
   }

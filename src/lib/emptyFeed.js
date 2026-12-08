@@ -10,6 +10,10 @@ export const STRAVA_FLAGS = {
   missing_scope: ['Please allow access to your activities on Strava and try again.', true],
   invalid_state: ['The Strava connection request expired. Please try again.', true],
   not_configured: ['Strava is not configured on this deployment.', true],
+  capacity: [
+    'Strava has no free spots for new riders on Velocity Stack right now. Connect Garmin, Wahoo or Intervals.icu instead, and bring your Strava history in with the export ZIP (Import Strava history).',
+    true,
+  ],
   error: ['Could not connect Strava. Please try again.', true],
 }
 
