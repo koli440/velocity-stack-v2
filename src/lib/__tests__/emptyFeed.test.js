@@ -54,3 +54,10 @@ test('a connected Garmin or Wahoo moves the card out of the connect state', () =
   assert.equal(emptyFeedState({ ...base, connections: [{ provider: 'garmin', status: 'active', last_synced_at: null }] }), 'importing')
   assert.equal(emptyFeedState({ ...base, connections: [{ ...synced, provider: 'wahoo' }] }), 'connected')
 })
+
+test('strava capacity flag points to direct sources and the export import', () => {
+  const m = stravaFlagMessage('capacity')
+  assert.equal(m.isError, true)
+  assert.match(m.text, /Garmin, Wahoo or Intervals\.icu/)
+  assert.match(m.text, /export ZIP/)
+})

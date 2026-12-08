@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
 import { parseJsonResponse } from '../lib/httpJson'
 import { getAuthHeader } from '../lib/supabase'
 import { callIntervals, callStrava, callWahoo, callGarmin, callWhoop, startStravaAuthorize, startWahooAuthorize, startGarminAuthorize, startWhoopAuthorize, startIntervalsAuthorize, fetchConnection } from '../lib/connectionsClient'
@@ -60,7 +61,9 @@ const OAUTH_PROVIDERS = {
     start: startStravaAuthorize,
     flagMessage: stravaFlagMessage,
     buttonCls: 'bg-[#fc4c02]',
-    description: 'Secondary source: Strava caps how much of its API can be read, so prefer a direct source above when you can. Imports rides from Strava automatically. Rides that also come from Intervals.icu are kept once, from Intervals.icu.',
+    description: 'Secondary source with limited spots: Strava caps how many riders one app may connect and how much of its API can be read, so prefer a direct source above when you can. Imports rides from Strava automatically. Rides that also come from Intervals.icu are kept once, from Intervals.icu.',
+    limitedBadge: 'Limited spots',
+    historyLink: { href: '/import/strava', label: 'Import Strava history (export ZIP)' },
     notice: 'New rides arrive within moments, with a check about every 15 minutes.',
     setup: 'an administrator needs to add the Strava app credentials',
   },
@@ -195,7 +198,14 @@ function OAuthProviderCard({ userId, provider }) {
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 p-3 space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">{cfg.label}</span>
+        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+          {cfg.label}
+          {cfg.limitedBadge && (
+            <span data-testid={`${provider}-limited`} className="ml-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              {cfg.limitedBadge}
+            </span>
+          )}
+        </span>
         <span
           className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
             conn?.status === 'error'
@@ -211,6 +221,11 @@ function OAuthProviderCard({ userId, provider }) {
       <p className="text-[11px] text-slate-400">
         {cfg.description}
       </p>
+      {cfg.historyLink && (
+        <Link href={cfg.historyLink.href} className="inline-block text-[11px] font-bold uppercase text-emerald-600 dark:text-brand-neon hover:underline">
+          {cfg.historyLink.label}
+        </Link>
+      )}
 
       {connected ? (
         <div className="space-y-2">
