@@ -14,6 +14,7 @@ import { validateWeightEntry, WEIGHT_MIN_KG, WEIGHT_MAX_KG } from '../weightHist
 import { validateLtEntry } from '../lactateThresholds.js'
 import { textResult } from './protocol.js'
 import { gymSessionArg, plannedGymArg, plannedGymView, isGymInputError } from './gym.js'
+import { complianceReport, rosterWarnings, addDays, ROSTER_LIMITS, MAX_COMPLIANCE_DAYS } from './coachRoster.js'
 
 export class ToolError extends Error {}
 const fail = (message) => { throw new ToolError(message) }
@@ -621,6 +622,56 @@ export const TOOLS = {
     },
   },
 
+  get_compliance: {
+    scope: 'activities:read',
+    title: 'Compare planned and completed training',
+    description: 'Planned vs done between two days (max ' + MAX_COMPLIANCE_DAYS + '): each planned workout with its estimated load and duration next to the linked activity, '
+      + 'activities without a plan, totals and a weekly breakdown (completed / skipped / missed workouts, planned vs done load). Only days up to today count. Coaches pass athlete_id.',
+    inputSchema: {
+      type: 'object',
+      properties: { from: dateProp('First day, YYYY-MM-DD'), to: dateProp('Last day, YYYY-MM-DD'), athlete_id: athleteReadProp },
+      required: ['from', 'to'],
+      additionalProperties: false,
+    },
+    annotations: RO,
+    async run(args, ctx) {
+      onlyKeys(args, ['from', 'to', 'athlete_id'])
+      const riderId = athleteArg(args)
+      const { from, to } = rangeArgs(args, MAX_COMPLIANCE_DAYS)
+      return complianceFor(ctx, { riderId, from, to })
+    },
+  },
+
+  get_roster: {
+    scope: 'activities:read',
+    title: 'Overview of all coached athletes',
+    description: 'Coaches: one line per athlete you coach with today\'s fitness, fatigue and form, ramp per week, planned vs done load of the last 7 days, '
+      + 'the latest morning-check readiness, the next A race and warnings (form below ' + ROSTER_LIMITS.formBelow + ', ramp above ' + ROSTER_LIMITS.rampAbovePerWeek
+      + ' per week, under ' + ROSTER_LIMITS.compliancePctBelow + '% of planned load done, a "consider recovery" morning check, no activity for '
+      + ROSTER_LIMITS.inactiveDays + '+ days). Athletes who turned off AI access are listed without data. Start a weekly review here.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: RO,
+    when: (caps) => !!caps?.coach_ai && (caps?.athletes || []).length > 0,
+    async run(args, ctx) {
+      onlyKeys(args, [])
+      const today = dayKeyOf(ctx.now)
+      const athletes = []
+      for (const a of ctx.caps?.athletes || []) {
+        if (a.ai_access === false) {
+          athletes.push({ athlete_id: a.id, name: a.name, ai_access: false, note: 'The athlete turned off AI access for their coach' })
+          continue
+        }
+        try {
+          athletes.push({ athlete_id: a.id, name: a.name, ai_access: true, ...(await rosterLine(ctx, a.id, today)) })
+        } catch (err) {
+          athletes.push({ athlete_id: a.id, name: a.name, error: toolErrorMessage(err) })
+        }
+      }
+      const warned = athletes.filter((x) => x.warnings?.length).length
+      return { today, limits: ROSTER_LIMITS, athletes_with_warnings: warned, athletes }
+    },
+  },
+
   get_macro_plan: {
     scope: 'plans:read',
     title: 'Get the macro (season) plan',
@@ -1013,6 +1064,51 @@ function plainFields(args) {
   if (args.date !== undefined) out.workout_date = dayArg(args.date, 'date')
   return out
 }
+
+
+// ---- Coach evaluation helpers (get_compliance, get_roster) ----------------------------------------
+
+const dayKeyOf = (now) => (now instanceof Date ? now : new Date()).toISOString().slice(0, 10)
+
+async function complianceFor(ctx, { riderId, from, to }) {
+  const today = dayKeyOf(ctx.now)
+  const [rows, activities] = await Promise.all([
+    ctx.data.listPlanned({ riderId, from, to }),
+    ctx.data.listActivities({ riderId, from, to, limit: MAX_ACTIVITIES }),
+  ])
+  return complianceReport(await plannedViews(rows, ctx), activities || [], { from, to, today })
+}
+
+async function rosterLine(ctx, riderId, today) {
+  const { data } = ctx
+  const weekFrom = addDays(today, -6)
+  const [fitness, last7, recent, checks, races] = await Promise.all([
+    data.getFitness({ riderId, days: 7 }),
+    complianceFor(ctx, { riderId, from: weekFrom, to: today }),
+    data.listActivities({ riderId, from: addDays(today, -13), to: today, limit: 1 }),
+    data.listMorningChecks({ riderId, from: addDaysKey(today, -LOOKBACK_DAYS), to: today }),
+    data.listRaces({ riderId, from: today, to: addDays(today, 365) }),
+  ])
+  const rows = checks || []
+  const latest = rows.map((m) => m.check_date).sort().at(-1) || null
+  const readiness = latest ? { date: latest, status: readinessByDay(rows).get(latest)?.status || null } : null
+  const lastActivityDate = (recent || [])[0]?.date || null
+  const nextA = (races || []).filter((r) => r.priority === 'A').sort((a, b) => (a.race_date < b.race_date ? -1 : 1))[0] || null
+  return {
+    fitness: fitness?.empty ? null : fitness?.fitness ?? null,
+    fatigue: fitness?.empty ? null : fitness?.fatigue ?? null,
+    form: fitness?.empty ? null : fitness?.form ?? null,
+    form_status: fitness?.form_status ?? null,
+    ramp_per_week: fitness?.ramp_per_week ?? null,
+    last_7_days: last7.totals,
+    last_activity_date: lastActivityDate,
+    readiness: readiness ? { date: readiness.date, status: readiness.status, label: STATUS_LABELS[readiness.status] || null } : null,
+    next_a_race: nextA ? { date: nextA.race_date, name: nextA.name, days_to_go: daysUntil(today, nextA.race_date) } : null,
+    warnings: rosterWarnings({ fitness, last7: last7.totals, readiness, lastActivityDate, today }),
+  }
+}
+
+const daysUntil = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000)
 
 // ---- Listing and dispatch ----------------------------------------------------------------------
 

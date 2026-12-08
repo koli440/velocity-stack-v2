@@ -15,7 +15,7 @@ export const maxDuration = 60
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 const NO_CAPS = { athletes: [], macro_planner: false, has_macro_plan: false, coach_ai: false }
-const CAPS_TOOLS = new Set(['get_athlete', 'get_macro_plan'])
+const CAPS_TOOLS = new Set(['get_athlete', 'get_macro_plan', 'get_roster'])
 
 const rpcErrorResponse = (status, code, message, headers = {}) =>
   NextResponse.json({ jsonrpc: '2.0', id: null, error: { code, message } }, { status, headers: { ...NO_STORE, ...headers } })
