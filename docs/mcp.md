@@ -206,6 +206,15 @@ templates (`coachRunnableTemplates`) and goes through `mcp_coach_template_run_in
 stored as "run by coach". `mcp_capabilities` adds `coach_ai` and each athlete's `ai_access`; `get_athlete` (own) returns
 `ai_coach_tools`.
 
+`get_compliance(from, to, athlete_id?)` (max 92 days, own account too) pairs each planned workout (estimated load and
+duration, as `list_planned_workouts`) with its linked activity, lists activities without a plan, and totals completed /
+skipped / missed and planned vs done load per range and per ISO week; only days up to today count. `get_roster()` (listed
+only with `coach_ai` and at least one athlete) gives one line per athlete: CTL / ATL / TSB, ramp, last-7-days compliance,
+latest morning-check readiness, next A race and warnings with the fixed v1 limits in `src/lib/mcp/coachRoster.js`
+(`ROSTER_LIMITS`: TSB < -30, ramp > 8 per week, < 70% of planned load in 7 days, a "consider recovery" check from today
+or yesterday, no activity for 5+ days). Athletes with `ai_access = false` are listed without data; one athlete's failure
+is reported on their line only.
+
 **Athlete opt-out.** `profiles.coach_ai_access` (default TRUE, Settings > Coaching > Coach AI access, written by the
 athlete like `route_map_sharing`). When FALSE, `mcp_resolve_rider` refuses every connector call by the coach that names
 the athlete ("This athlete turned off AI access for their coach"), including the planning tools that need no flag.
