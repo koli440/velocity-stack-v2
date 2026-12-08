@@ -76,17 +76,18 @@ export function createMcpData({ service, tokenHash, userId }) {
     listPlanned: ({ riderId, from, to }) => rpc('mcp_planned_list', { p_rider: riderId, p_from: from, p_to: to }).then((r) => r || []),
     createPlanned: ({ riderId, date, discipline, title, description, dsl, manifest }) =>
       rpc('mcp_planned_create', { p_rider: riderId, p_date: date, p_discipline: discipline, p_title: title, p_description: description, p_dsl: dsl, p_manifest: manifest, p_template_name: null }),
-    updatePlanned: (id, fields) => rpc('mcp_planned_update', { p_id: id, p_fields: fields }),
-    setStructure: (id, { dsl, manifest }) => rpc('mcp_planned_set_structure', { p_id: id, p_dsl: dsl, p_manifest: manifest, p_template_name: null }),
-    deletePlanned: (id) => rpc('mcp_planned_delete', { p_id: id }),
-    setPlannedGym: (id, exercises) => rpc('mcp_planned_set_gym', { p_id: id, p_exercises: exercises }),
+    // Writes by id: the athlete's AI-access switch first (mcp_assert_ai_access), then the wrapper (owner or coach).
+    updatePlanned: (id, fields) => guarded('planned', id, () => rpc('mcp_planned_update', { p_id: id, p_fields: fields })),
+    setStructure: (id, { dsl, manifest }) => guarded('planned', id, () => rpc('mcp_planned_set_structure', { p_id: id, p_dsl: dsl, p_manifest: manifest, p_template_name: null })),
+    deletePlanned: (id) => guarded('planned', id, () => rpc('mcp_planned_delete', { p_id: id })),
+    setPlannedGym: (id, exercises) => guarded('planned', id, () => rpc('mcp_planned_set_gym', { p_id: id, p_exercises: exercises })),
 
     /**
      * Completed gym session: save_gym_session acting as the token user (owner or active coach, audited), then the
      * gym load is recomputed like after an editor save (best effort: the sets are saved either way).
      */
     async saveGymSession(activityId, exercises) {
-      const saved = await rpc('mcp_gym_session_save', { p_activity: activityId, p_exercises: exercises })
+      const saved = await guarded('activity', activityId, () => rpc('mcp_gym_session_save', { p_activity: activityId, p_exercises: exercises }))
       try {
         await computeAndStoreGymLoad(service, activityId)
       } catch (err) {
@@ -116,13 +117,13 @@ export function createMcpData({ service, tokenHash, userId }) {
 
     listRaces: ({ riderId, from, to }) => rpc('mcp_races_list', { p_rider: riderId, p_from: from, p_to: to }).then((r) => r || []),
     createRace: ({ riderId, date, fields }) => rpc('mcp_race_create', { p_rider: riderId, p_date: date, p_fields: fields }),
-    updateRace: (id, fields) => rpc('mcp_race_update', { p_id: id, p_fields: fields }),
-    deleteRace: (id) => rpc('mcp_race_delete', { p_id: id }),
+    updateRace: (id, fields) => guarded('race', id, () => rpc('mcp_race_update', { p_id: id, p_fields: fields })),
+    deleteRace: (id) => guarded('race', id, () => rpc('mcp_race_delete', { p_id: id })),
 
     listNotes: ({ riderId, from, to }) => rpc('mcp_notes_list', { p_rider: riderId, p_from: from, p_to: to }).then((r) => r || []),
     createNote: ({ riderId, date, fields }) => rpc('mcp_note_create', { p_rider: riderId, p_date: date, p_fields: fields }),
-    updateNote: (id, fields) => rpc('mcp_note_update', { p_id: id, p_fields: fields }),
-    deleteNote: (id) => rpc('mcp_note_delete', { p_id: id }),
+    updateNote: (id, fields) => guarded('note', id, () => rpc('mcp_note_update', { p_id: id, p_fields: fields })),
+    deleteNote: (id) => guarded('note', id, () => rpc('mcp_note_delete', { p_id: id })),
 
     // Morning checks (20270194000000_morning_checks.sql): list for the token user or an actively coached
     // athlete; create / update only on the token user's own account.
@@ -240,6 +241,12 @@ export function createMcpData({ service, tokenHash, userId }) {
     const resolved = await rpc('mcp_resolve_coach_ai_rider', { p_scope: scope, p_rider: riderId })
     if (!resolved) throw new DataError('Rider not found')
     return resolved
+  }
+
+  /** Runs a by-id write after the athlete's AI-access check (silent for own rows and unknown ids). */
+  async function guarded(kind, id, write) {
+    await rpc('mcp_assert_ai_access', { p_scope: 'plans:write', p_kind: kind, p_id: id })
+    return write()
   }
 
   /** Coach template store over the connector wrappers (consent, flag and opt-out re-checked in SQL). */
