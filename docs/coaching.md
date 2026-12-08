@@ -32,6 +32,11 @@ calendar from the planned workout dialog. The server checks access through RLS o
 with the service role; the coach never sees the API key, the athlete id or the connection row (`planned_push_context` only returns
 `connected` / `auto_enabled`). The automatic push is the rider's own setting (coaches cannot change it). See docs/integrations.md.
 
+## Coach AI access (athlete opt-out)
+`profiles.coach_ai_access` (default on) lets the athlete turn off their coach's use of an AI assistant through the
+Velocity Stack connector (Settings > Coaching). Off: every connector call by the coach naming the athlete is refused in
+`mcp_resolve_rider`; the coach's access in the app is unchanged. See docs/mcp.md.
+
 ## Own-account queries must filter by owner (data isolation)
 **Queries on own-account pages must always filter by owner explicitly; RLS coach read access is only for athlete context.**
 The `*_select_coach` policies (PBs, aero tests, templates, run results, histories, curves, ...) are OR-ed with the owner

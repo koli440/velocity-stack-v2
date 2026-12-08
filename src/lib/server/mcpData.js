@@ -15,6 +15,7 @@ import { LT_SNAPSHOT_COLUMNS } from '../lactateThresholds.js'
 import { fetchFitnessActivities, dailyLoads, fitnessSummary, localDayKey } from '../fitnessForm.js'
 import { visibleTemplatesFilter } from '../ownerScope.js'
 import { runTemplateBatch, ownStore } from './templateBatchRun.js'
+import { coachRunnableTemplates } from '../coachRuns.js'
 import {
   ACTIVITY_SUMMARY_COLUMNS, activitySummaryView, computeSplits, peaksView, templateRunView, fitnessView, nextDay, safeLike,
 } from '../mcp/views.js'
@@ -29,6 +30,8 @@ const RUN_COLUMNS = 'id, activity_id, template_id, template_name, summary, effor
 
 class DataError extends Error {}
 
+const displayName = (p) => (p ? (p.nickname || [p.first_name, p.last_name].filter(Boolean).join(' ') || null) : null)
+
 function check({ data, error }) {
   if (error) throw new DataError(error.message || 'Database error')
   return data
@@ -41,24 +44,26 @@ export function createMcpData({ service, tokenHash, userId }) {
   const rpc = async (name, args) => check(await service.rpc(name, { p_token_hash: tokenHash, ...args }))
 
   return {
-    /** { user_id, macro_planner, has_macro_plan, athletes: [{ id, name }] } */
+    /** { user_id, macro_planner, has_macro_plan, coach_ai, athletes: [{ id, name, ai_access }] } */
     capabilities: () => rpc('mcp_capabilities', {}),
 
-    async getAthlete() {
+    async getAthlete({ riderId = null } = {}) {
+      const owner = await riderFor(riderId, 'profile:read')
       const today = dayKey(new Date())
       const [profile, ftp, weight, lt, zones, races] = await Promise.all([
-        service.from('profiles').select('ftp_w').eq('id', userId).maybeSingle(),
-        fetchFtpHistory(service, userId),
-        fetchWeightHistory(service, userId),
-        fetchLtHistory(service, userId),
-        fetchZoneHistory(service, userId),
-        service.from('calendar_races').select('race_date, name, discipline, priority, location').eq('rider_id', userId).gte('race_date', today).order('race_date', { ascending: true }).limit(10),
+        service.from('profiles').select('ftp_w, nickname, first_name, last_name').eq('id', owner).maybeSingle(),
+        fetchFtpHistory(service, owner),
+        fetchWeightHistory(service, owner),
+        fetchLtHistory(service, owner),
+        fetchZoneHistory(service, owner),
+        service.from('calendar_races').select('race_date, name, discipline, priority, location').eq('rider_id', owner).gte('race_date', today).order('race_date', { ascending: true }).limit(10),
       ])
       const ftpW = ftpAt(ftp.history, today) ?? (Number(profile.data?.ftp_w) > 0 ? Number(profile.data.ftp_w) : null)
       const weightKg = weightAt(weight.history, today)
       const thresholds = ltFromHistoryEntry(resolveLtAt(lt.history, today))
       const z = computeZones({ lt: thresholds, ftp: ftpW, pcts: zonePctsFromEntry(resolveZonesAt(zones.history, today)) })
       return {
+        ...(owner !== userId ? { athlete_id: owner, name: displayName(profile.data) } : {}),
         ftp_w: ftpW,
         weight_kg: weightKg,
         w_per_kg: ftpW && weightKg ? Math.round((ftpW / weightKg) * 100) / 100 : null,
@@ -130,16 +135,17 @@ export function createMcpData({ service, tokenHash, userId }) {
     updateThresholds: ({ riderId, date, ftpW, lt, weightKg }) =>
       rpc('mcp_thresholds_update', { p_rider: riderId, p_date: date, p_ftp_w: ftpW, p_lt: lt, p_weight_kg: weightKg }),
 
-    async listActivities({ from, to, limit }) {
+    async listActivities({ riderId = null, from, to, limit }) {
+      const owner = await riderFor(riderId, 'activities:read')
       const rows = check(
-        await service.from('activities').select(ACTIVITY_SUMMARY_COLUMNS).eq('user_id', userId)
+        await service.from('activities').select(ACTIVITY_SUMMARY_COLUMNS).eq('user_id', owner)
           .gte('activity_date', `${from}T00:00:00Z`).lt('activity_date', `${nextDay(to)}T00:00:00Z`)
           .order('activity_date', { ascending: false }).limit(limit)
       ) || []
       const [linked, gym, lt] = await Promise.all([
-        linkedPlanned(rows.map((r) => r.id)),
-        gymLines(rows.filter((r) => r.activity_type === 'gym').map((r) => r.id)),
-        ltHistoryFor(rows),
+        linkedPlanned(owner, rows.map((r) => r.id)),
+        gymLines(owner, rows.filter((r) => r.activity_type === 'gym').map((r) => r.id)),
+        ltHistoryFor(owner, rows),
       ])
       return rows.map((r) => {
         const view = activitySummaryView(r, linked.get(r.id), lt)
@@ -147,18 +153,19 @@ export function createMcpData({ service, tokenHash, userId }) {
       })
     },
 
-    async getActivity(id, { splitMinutes }) {
+    async getActivity(id, { riderId = null, splitMinutes }) {
+      const owner = await riderFor(riderId, 'activities:read')
       const cols = `${ACTIVITY_SUMMARY_COLUMNS}, time_series, ${ZONE_SNAPSHOT_COLUMN}, ${LT_SNAPSHOT_COLUMNS.filter((c) => c !== 'lt2_hr_at_activity').join(', ')}`
-      const a = check(await service.from('activities').select(cols).eq('id', id).eq('user_id', userId).maybeSingle())
+      const a = check(await service.from('activities').select(cols).eq('id', id).eq('user_id', owner).maybeSingle())
       if (!a) return null
       const isGym = a.activity_type === 'gym'
       const [curves, runs, linked, gymDetail, gymEdited, lt] = await Promise.all([
         service.from('activity_curves').select('curve_type, data').eq('activity_id', id),
-        service.from('template_executions').select(RUN_COLUMNS).eq('activity_id', id).eq('user_id', userId).order('created_at', { ascending: false }).limit(10),
-        linkedPlanned([id], true),
+        service.from('template_executions').select(RUN_COLUMNS).eq('activity_id', id).eq('user_id', owner).order('created_at', { ascending: false }).limit(10),
+        linkedPlanned(owner, [id], true),
         isGym ? fetchGymDetail(service, id) : null,
         isGym ? gymEditStamp(id) : null,
-        ltHistoryFor([a]),
+        ltHistoryFor(owner, [a]),
       ])
       const curveMap = Object.fromEntries((curves.data || []).map((c) => [c.curve_type, c.data]))
       const zones = zonesFromActivity(a)
@@ -178,33 +185,45 @@ export function createMcpData({ service, tokenHash, userId }) {
       }
     },
 
-    async listTemplates({ query }) {
+    /**
+     * Own account: every template the user can see. Coach in athlete context (riderId): only the coach's own and
+     * system templates, as in the app (coachRunnableTemplates).
+     */
+    async listTemplates({ riderId = null, query }) {
+      const owner = await riderFor(riderId, 'activities:read')
       let q = service.from('analysis_templates').select('id, name, category, description, dsl_source, user_id').or(visibleTemplatesFilter(userId)).not('dsl_source', 'is', null)
       const like = safeLike(query)
       if (like) q = q.ilike('name', `%${like}%`)
-      const rows = check(await q.order('name', { ascending: true }).limit(100)) || []
+      let rows = check(await q.order('name', { ascending: true }).limit(100)) || []
+      if (owner !== userId) rows = coachRunnableTemplates(rows, userId)
       return rows.map((t) => ({ id: t.id, name: t.name, category: t.category || null, description: t.description || null, own: t.user_id === userId, system: !t.user_id, dsl: t.dsl_source }))
     },
 
-    async runTemplate({ activityId, templateId }) {
+    async runTemplate({ riderId = null, activityId, templateId }) {
+      const owner = await riderFor(riderId, 'activities:read')
+      const coach = owner !== userId
       const found = check(await service.from('analysis_templates').select('*').or(visibleTemplatesFilter(userId)).eq('id', templateId).limit(1)) || []
-      const template = found[0]
-      if (!template) throw new ToolError('Template not available (see list_templates)')
-      const [item] = await runTemplateBatch([activityId], template, ownStore(service, userId, template.id))
+      const template = coach ? coachRunnableTemplates(found, userId)[0] : found[0]
+      if (!template) throw new ToolError(coach ? 'Template not available: on an athlete\'s activity you can run your own or system templates (see list_templates)' : 'Template not available (see list_templates)')
+      const store = coach ? mcpCoachStore(owner, template.id) : ownStore(service, userId, template.id)
+      const [item] = await runTemplateBatch([activityId], template, store)
       if (!item || item.status === 'failed') throw new ToolError(`The template run failed: ${item?.reason || 'unknown error'}`)
       if (item.status === 'skipped') throw new ToolError(item.reason === 'No time series data' ? 'The activity has no stream data to analyse' : 'Activity not found')
       let run = null
       if (item.status === 'ok' || item.replaced) {
-        const rows = check(await service.from('template_executions').select(RUN_COLUMNS).eq('activity_id', activityId).eq('template_id', template.id).eq('user_id', userId).eq('by_coach', false).limit(1))
+        let q = service.from('template_executions').select(RUN_COLUMNS).eq('activity_id', activityId).eq('template_id', template.id).eq('user_id', owner).eq('by_coach', coach)
+        if (coach) q = q.eq('run_by_coach_id', userId)
+        const rows = check(await q.limit(1))
         run = rows?.[0] ? templateRunView(rows[0]) : null
       }
       return { status: item.status, message: item.reason || null, template: template.name, result: run }
     },
 
-    async getFitness({ days }) {
-      const { data: prof } = await service.from('profiles').select('include_gym_in_fitness').eq('id', userId).maybeSingle()
+    async getFitness({ riderId = null, days }) {
+      const owner = await riderFor(riderId, 'activities:read')
+      const { data: prof } = await service.from('profiles').select('include_gym_in_fitness').eq('id', owner).maybeSingle()
       const includeGym = prof?.include_gym_in_fitness !== false
-      const [acts, lt] = await Promise.all([fetchFitnessActivities(service, { userId, days, includeGym }), fetchLtHistory(service, userId)])
+      const [acts, lt] = await Promise.all([fetchFitnessActivities(service, { userId: owner, days, includeGym }), fetchLtHistory(service, owner)])
       if (acts.error) throw new DataError(acts.error.message)
       const { days: daily } = dailyLoads(acts.data, lt.error ? [] : lt.history)
       const today = localDayKey(new Date())
@@ -212,18 +231,45 @@ export function createMcpData({ service, tokenHash, userId }) {
     },
   }
 
+  /**
+   * The rider a read acts on: the token user, or (athlete_id) an athlete the token user actively coaches, with the
+   * coach_ai flag on and the athlete's AI access not turned off (mcp_resolve_coach_ai_rider checks all of it).
+   */
+  async function riderFor(riderId, scope) {
+    if (!riderId || riderId === userId) return userId
+    const resolved = await rpc('mcp_resolve_coach_ai_rider', { p_scope: scope, p_rider: riderId })
+    if (!resolved) throw new DataError('Rider not found')
+    return resolved
+  }
+
+  /** Coach template store over the connector wrappers (consent, flag and opt-out re-checked in SQL). */
+  function mcpCoachStore(riderId, templateId) {
+    return {
+      async load(id) {
+        const inputs = await rpc('mcp_coach_template_run_inputs', { p_activity: id }).catch(() => null)
+        if (!inputs || inputs.user_id !== riderId) return null
+        const { data: existing } = await service.from('template_executions').select('id').eq('activity_id', id).eq('template_id', templateId)
+          .eq('user_id', riderId).eq('by_coach', true).eq('run_by_coach_id', userId).limit(1)
+        return { activity: { ...inputs, id }, replaces: (existing || []).length > 0 }
+      },
+      async save(activity, { efforts, summary }) {
+        await rpc('mcp_coach_save_template_run', { p_activity: activity.id, p_template: templateId, p_efforts: efforts, p_summary: summary })
+      },
+    }
+  }
+
   /** LT history, read only when an activity needs a heart-rate load estimate without its own LT2 snapshot. */
-  async function ltHistoryFor(rows) {
+  async function ltHistoryFor(owner, rows) {
     const needed = rows.some((r) => r.activity_type !== 'gym' && r.training_load == null && r.lt2_hr_at_activity == null)
     if (!needed) return []
-    const { history, error } = await fetchLtHistory(service, userId)
+    const { history, error } = await fetchLtHistory(service, owner)
     return error ? [] : history
   }
 
-  async function linkedPlanned(activityIds, full = false) {
+  async function linkedPlanned(owner, activityIds, full = false) {
     if (!activityIds.length) return new Map()
     const cols = full ? 'id, activity_id, title, workout_date, discipline, structure_dsl, description, gym_exercises' : 'id, activity_id, title, workout_date'
-    const { data } = await service.from('planned_workouts').select(cols).eq('rider_id', userId).in('activity_id', activityIds)
+    const { data } = await service.from('planned_workouts').select(cols).eq('rider_id', owner).in('activity_id', activityIds)
     return new Map((data || []).map((w) => [w.activity_id, w]))
   }
 
@@ -232,14 +278,14 @@ export function createMcpData({ service, tokenHash, userId }) {
     return data || null
   }
 
-  /** activity id -> [{ name, sets }] for the token user's own gym sessions (two paged queries, no N+1). */
-  async function gymLines(activityIds) {
+  /** activity id -> [{ name, sets }] for the owner's gym sessions (two paged queries, no N+1). */
+  async function gymLines(owner, activityIds) {
     const out = new Map()
     if (!activityIds.length) return out
     const page = async (table, cols) => {
       const rows = []
       for (let from = 0; ; from += GYM_PAGE) {
-        const { data, error } = await service.from(table).select(cols).eq('user_id', userId).in('activity_id', activityIds)
+        const { data, error } = await service.from(table).select(cols).eq('user_id', owner).in('activity_id', activityIds)
           .order('activity_id').order('position').range(from, from + GYM_PAGE - 1)
         if (error) throw new DataError(error.message)
         rows.push(...(data || []))

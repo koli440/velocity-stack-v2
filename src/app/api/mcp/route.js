@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
-const NO_CAPS = { athletes: [], macro_planner: false, has_macro_plan: false }
+const NO_CAPS = { athletes: [], macro_planner: false, has_macro_plan: false, coach_ai: false }
 const CAPS_TOOLS = new Set(['get_athlete', 'get_macro_plan'])
 
 const rpcErrorResponse = (status, code, message, headers = {}) =>
