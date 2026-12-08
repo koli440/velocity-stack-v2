@@ -184,10 +184,10 @@ test('read tools validate limits and do not audit', async () => {
   const ctx = { scopes: ALL, data, onWrite: async (n) => calls.push(['audit', n]) }
   assert.equal((await callTool('list_activities', { from: '2026-11-01', to: '2026-11-30', limit: 500 }, ctx)).isError, true)
   await callTool('list_activities', { from: '2026-11-01', to: '2026-11-30' }, ctx)
-  assert.deepEqual(calls.at(-1), ['listActivities', { from: '2026-11-01', to: '2026-11-30', limit: 50 }])
+  assert.deepEqual(calls.at(-1), ['listActivities', { riderId: null, from: '2026-11-01', to: '2026-11-30', limit: 50 }])
   assert.equal((await callTool('get_fitness', { days: 3 }, ctx)).isError, true)
   await callTool('get_fitness', {}, ctx)
-  assert.deepEqual(calls.at(-1), ['getFitness', { days: 42 }])
+  assert.deepEqual(calls.at(-1), ['getFitness', { riderId: null, days: 42 }])
   assert.equal((await callTool('get_activity', { id: 'x' }, ctx)).isError, true)
   assert.ok(!calls.some((c) => c[0] === 'audit'))
 })

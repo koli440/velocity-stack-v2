@@ -295,6 +295,9 @@ export function morningFields(args, { create = false, today = null } = {}) {
 // ---- Tool definitions --------------------------------------------------------------------------
 
 const athleteIdProp = { type: 'string', description: 'Coaches only: the athlete whose calendar to use (see get_athlete -> coached_athletes). Omit for your own calendar.' }
+// Coach evaluation tools (flag coach_ai): same argument, reading the athlete's training instead of the calendar.
+const athleteReadProp = { type: 'string', description: 'Coaches only: the athlete whose data to read (see get_athlete -> coached_athletes; needs AI coach tools on your account). Omit for your own account.' }
+const athleteArg = (args) => uuidArg(args.athlete_id, 'athlete_id', { optional: true })
 const dateProp = (d) => ({ type: 'string', format: 'date', description: d })
 const STRUCTURE_HELP =
   'Optional interval structure in the Velocity Stack interval DSL, one step per line, e.g. ' +
@@ -353,13 +356,15 @@ export const TOOLS = {
   get_athlete: {
     scope: 'profile:read',
     title: 'Get athlete profile',
-    description: 'The athlete\'s current FTP, weight, W/kg, lactate thresholds, power zones (watts), upcoming races (goals) and, for coaches, the athletes they coach.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    description: 'The athlete\'s current FTP, weight, W/kg, lactate thresholds, power zones (watts), upcoming races (goals) and, for coaches, the athletes they coach (ai_access = false: the athlete turned off AI access for their coach). Coaches pass athlete_id for an athlete\'s profile.',
+    inputSchema: { type: 'object', properties: { athlete_id: athleteReadProp }, additionalProperties: false },
     annotations: RO,
     async run(args, { data, caps }) {
-      onlyKeys(args, [])
-      const athlete = await data.getAthlete()
-      return { ...athlete, coached_athletes: caps?.athletes || [] }
+      onlyKeys(args, ['athlete_id'])
+      const riderId = athleteArg(args)
+      const athlete = await data.getAthlete({ riderId })
+      if (riderId) return athlete
+      return { ...athlete, coached_athletes: caps?.athletes || [], ai_coach_tools: !!caps?.coach_ai }
     },
   },
 
@@ -508,16 +513,17 @@ export const TOOLS = {
     description: 'Completed activities (rides, track, runs, swims, Nordic skiing, skating, gym, other sports) between two dates with duration, distance, power, heart rate, training load (training_load_estimated = true when it is the heart-rate estimate) and the linked planned workout. Gym sessions also list their exercises with sets, reps and weight in one line each (gym_exercises). Newest first.',
     inputSchema: {
       type: 'object',
-      properties: { from: dateProp('First day, YYYY-MM-DD'), to: dateProp('Last day, YYYY-MM-DD'), limit: { type: 'integer', minimum: 1, maximum: MAX_ACTIVITIES, default: 50 } },
+      properties: { from: dateProp('First day, YYYY-MM-DD'), to: dateProp('Last day, YYYY-MM-DD'), limit: { type: 'integer', minimum: 1, maximum: MAX_ACTIVITIES, default: 50 }, athlete_id: athleteReadProp },
       required: ['from', 'to'],
       additionalProperties: false,
     },
     annotations: RO,
     async run(args, { data }) {
-      onlyKeys(args, ['from', 'to', 'limit'])
+      onlyKeys(args, ['from', 'to', 'limit', 'athlete_id'])
+      const riderId = athleteArg(args)
       const { from, to } = rangeArgs(args, MAX_ACTIVITY_RANGE_DAYS)
       const limit = intArg(args.limit, 'limit', { min: 1, max: MAX_ACTIVITIES, fallback: 50 })
-      return { activities: await data.listActivities({ from, to, limit }) }
+      return { activities: await data.listActivities({ riderId, from, to, limit }) }
     },
   },
 
@@ -527,16 +533,17 @@ export const TOOLS = {
     description: 'One activity: summary, power/heart-rate peaks, time in power zones, splits (average power, HR, cadence, speed per block), the linked planned workout and analysis-template results (intervals found). For gym sessions: every exercise with each set (reps, weight kg, kind, RPE / RIR, rest, tempo, velocity when recorded), an estimated 1RM and session totals (gym). No GPS.',
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string', description: 'Activity id' }, split_minutes: { type: 'integer', minimum: 1, maximum: 60, default: 5, description: 'Block length of the splits' } },
+      properties: { id: { type: 'string', description: 'Activity id' }, split_minutes: { type: 'integer', minimum: 1, maximum: 60, default: 5, description: 'Block length of the splits' }, athlete_id: athleteReadProp },
       required: ['id'],
       additionalProperties: false,
     },
     annotations: RO,
     async run(args, { data }) {
-      onlyKeys(args, ['id', 'split_minutes'])
+      onlyKeys(args, ['id', 'split_minutes', 'athlete_id'])
       const id = uuidArg(args.id, 'id')
+      const riderId = athleteArg(args)
       const splitMinutes = intArg(args.split_minutes, 'split_minutes', { min: 1, max: 60, fallback: 5 })
-      const activity = await data.getActivity(id, { splitMinutes })
+      const activity = await data.getActivity(id, { riderId, splitMinutes })
       if (!activity) fail('Activity not found')
       return activity
     },
@@ -572,31 +579,32 @@ export const TOOLS = {
   list_templates: {
     scope: 'activities:read',
     title: 'List analysis templates',
-    description: 'Analysis templates the athlete can run on an activity (own, public and system templates): id, name, category and DSL.',
-    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Optional name filter' } }, additionalProperties: false },
+    description: 'Analysis templates the athlete can run on an activity (own, public and system templates): id, name, category and DSL. With athlete_id (coaches): the templates you may run on that athlete\'s activities (your own and system templates).',
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Optional name filter' }, athlete_id: athleteReadProp }, additionalProperties: false },
     annotations: RO,
     async run(args, { data }) {
-      onlyKeys(args, ['query'])
+      onlyKeys(args, ['query', 'athlete_id'])
+      const riderId = athleteArg(args)
       const query = stringArg(args.query, 'query', { max: 80 })
-      return { templates: await data.listTemplates({ query: query?.trim() || null }) }
+      return { templates: await data.listTemplates({ riderId, query: query?.trim() || null }) }
     },
   },
 
   run_template: {
     scope: 'activities:read',
     title: 'Run an analysis template on an activity',
-    description: 'Runs an analysis template (see list_templates) on one of the athlete\'s activities and stores the result like the app does; returns the efforts found (e.g. each interval\'s power, HR, duration).',
+    description: 'Runs an analysis template (see list_templates) on one of the athlete\'s activities and stores the result like the app does; returns the efforts found (e.g. each interval\'s power, HR, duration). Coaches pass athlete_id for an athlete\'s activity; the run is stored as "run by coach".',
     inputSchema: {
       type: 'object',
-      properties: { activity_id: { type: 'string' }, template_id: { type: 'string' } },
+      properties: { activity_id: { type: 'string' }, template_id: { type: 'string' }, athlete_id: athleteReadProp },
       required: ['activity_id', 'template_id'],
       additionalProperties: false,
     },
     annotations: { ...WRITE, idempotentHint: true },
     write: true,
     async run(args, { data }) {
-      onlyKeys(args, ['activity_id', 'template_id'])
-      return data.runTemplate({ activityId: uuidArg(args.activity_id, 'activity_id'), templateId: uuidArg(args.template_id, 'template_id') })
+      onlyKeys(args, ['activity_id', 'template_id', 'athlete_id'])
+      return data.runTemplate({ riderId: athleteArg(args), activityId: uuidArg(args.activity_id, 'activity_id'), templateId: uuidArg(args.template_id, 'template_id') })
     },
   },
 
@@ -604,11 +612,12 @@ export const TOOLS = {
     scope: 'activities:read',
     title: 'Get fitness, fatigue and form',
     description: 'Today\'s fitness (CTL, 42-day), fatigue (ATL, 7-day) and form (TSB) from the platform\'s training load, the weekly ramp rate and the daily series of the last `days` days.',
-    inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 7, maximum: MAX_FITNESS_DAYS, default: 42 } }, additionalProperties: false },
+    inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 7, maximum: MAX_FITNESS_DAYS, default: 42 }, athlete_id: athleteReadProp }, additionalProperties: false },
     annotations: RO,
     async run(args, { data }) {
-      onlyKeys(args, ['days'])
-      return data.getFitness({ days: intArg(args.days, 'days', { min: 7, max: MAX_FITNESS_DAYS, fallback: 42 }) })
+      onlyKeys(args, ['days', 'athlete_id'])
+      const riderId = athleteArg(args)
+      return data.getFitness({ riderId, days: intArg(args.days, 'days', { min: 7, max: MAX_FITNESS_DAYS, fallback: 42 }) })
     },
   },
 
@@ -1029,6 +1038,7 @@ export function toolErrorMessage(err) {
     'Race not found', 'Too many races on this day', 'Invalid race values', 'Note not found', 'Too many notes on this day', 'Invalid note values',
     'Morning check not found', 'A morning check already exists for this day', 'Invalid morning check values', 'Invalid threshold values', 'Nothing to update',
     'Only gym sessions have exercises and sets', 'Only gym workouts have exercises', 'Invalid exercises', 'Too many exercises', 'Too many sets',
+    'This athlete turned off AI access for their coach', 'AI coach tools are not enabled for your account',
   ]
   const hit = known.find((k) => msg.includes(k))
   return hit ? msg.slice(msg.indexOf(hit)).split('\n')[0].slice(0, 200) : 'Something went wrong. Please try again.'

@@ -194,9 +194,21 @@ short messages (never internals).
   Read only.
 
 Coaches: the planning, race and note tools and `get_macro_plan` accept `athlete_id` (an ACTIVE coaching relationship, checked in
-the database by `is_coach_of`; workouts are stamped `set_by_coach` as in the app). Activity, template and fitness
-tools work on the token user's own account only in v1 (coaches read athletes' training through the coach-gated RPCs
-in the app).
+the database by `is_coach_of`; workouts are stamped `set_by_coach` as in the app).
+
+**AI coach tools (`20270199000000_coach_ai.sql`).** With the `coach_ai` flag (default off; global switch + allow-list at
+`/admin/coach-ai`, same mechanism as `macro_planner`) a coach also EVALUATES an athlete: `get_athlete`, `list_activities`,
+`get_activity`, `list_templates`, `run_template` and `get_fitness` accept `athlete_id`. `mcpData` resolves the rider through
+`mcp_resolve_coach_ai_rider` (= `mcp_resolve_rider` + the flag) and then filters every read by that rider id explicitly.
+`get_activity` returns no GPS for anyone. `run_template` on an athlete's activity allows only the coach's own and system
+templates (`coachRunnableTemplates`) and goes through `mcp_coach_template_run_inputs` / `mcp_coach_save_template_run`
+(acting as the token user, then the app's `coach_template_run_inputs` / `coach_save_template_run`), so the run is
+stored as "run by coach". `mcp_capabilities` adds `coach_ai` and each athlete's `ai_access`; `get_athlete` (own) returns
+`ai_coach_tools`.
+
+**Athlete opt-out.** `profiles.coach_ai_access` (default TRUE, Settings > Coaching > Coach AI access, written by the
+athlete like `route_map_sharing`). When FALSE, `mcp_resolve_rider` refuses every connector call by the coach that names
+the athlete ("This athlete turned off AI access for their coach"), including the planning tools that need no flag.
 
 ## Database (`20270190000000_mcp_connector.sql`)
 

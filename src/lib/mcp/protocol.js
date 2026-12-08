@@ -14,7 +14,9 @@ export const INSTRUCTIONS = [
   'Races (goals; priority A = main goal) are managed with list_races / create_race / update_race / delete_race,',
   'day notes (sickness, travel, availability) with list_notes / create_note / update_note / delete_note.',
   'Evaluate training with list_activities, get_activity, run_template and get_fitness (fitness = CTL, fatigue = ATL, form = TSB).',
-  'Coaches can pass athlete_id (see get_athlete -> coached_athletes) to plan in an athlete\'s calendar.',
+  'Coaches can pass athlete_id (see get_athlete -> coached_athletes) to plan in an athlete\'s calendar and, when',
+  'get_athlete shows ai_coach_tools = true, to evaluate the athlete with get_athlete, list_activities, get_activity,',
+  'list_templates, run_template and get_fitness.',
 ].join(' ')
 
 export const RPC_ERRORS = Object.freeze({ PARSE: -32700, INVALID_REQUEST: -32600, METHOD_NOT_FOUND: -32601, INVALID_PARAMS: -32602, INTERNAL: -32603 })
