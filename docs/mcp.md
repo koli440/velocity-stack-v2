@@ -209,6 +209,10 @@ stored as "run by coach". `mcp_capabilities` adds `coach_ai` and each athlete's 
 **Athlete opt-out.** `profiles.coach_ai_access` (default TRUE, Settings > Coaching > Coach AI access, written by the
 athlete like `route_map_sharing`). When FALSE, `mcp_resolve_rider` refuses every connector call by the coach that names
 the athlete ("This athlete turned off AI access for their coach"), including the planning tools that need no flag.
+Tools that act on a row by id (update / move / skip / delete planned workout, planned gym exercises, update / delete race
+and note, `update_gym_session`) call `mcp_assert_ai_access(kind, id)` first (`20270200000000_coach_ai_by_id.sql`); it is
+silent for own rows, unknown ids and riders the user does not coach, so the wrapper's own owner-or-active-coach check
+(`planned_workouts_can_plan`, `is_coach_of`, `save_gym_session`) still decides and reports "... not found".
 
 ## Database (`20270190000000_mcp_connector.sql`)
 

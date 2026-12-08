@@ -112,3 +112,54 @@ test('coach_ai migration: flag is default off and admin-only; opt-out defaults o
   const coachAi = sql.slice(sql.indexOf('FUNCTION public.mcp_resolve_coach_ai_rider('))
   assert.match(coachAi.slice(0, coachAi.indexOf('$$;')), /coach_ai_enabled\(auth\.uid\(\)\)/)
 })
+
+// ---- Step 2: writes by id honour the athlete's AI-access switch --------------------------------------
+
+test('every by-id write checks the athlete\'s AI access before the wrapper runs', async () => {
+  const { createMcpData } = await import('../server/mcpData.js')
+  const calls = []
+  let blocked = false
+  const service = {
+    rpc: async (name, args) => {
+      calls.push([name, args])
+      if (name === 'mcp_assert_ai_access' && blocked) return { data: null, error: { message: 'This athlete turned off AI access for their coach' } }
+      return { data: { ok: true }, error: null }
+    },
+  }
+  const data = createMcpData({ service, tokenHash: 'h', userId: ID })
+  const cases = [
+    ['updatePlanned', 'planned', 'mcp_planned_update', [ID, { title: 'x' }]],
+    ['setStructure', 'planned', 'mcp_planned_set_structure', [ID, { dsl: null, manifest: null }]],
+    ['deletePlanned', 'planned', 'mcp_planned_delete', [ID]],
+    ['setPlannedGym', 'planned', 'mcp_planned_set_gym', [ID, []]],
+    ['updateRace', 'race', 'mcp_race_update', [ID, {}]],
+    ['deleteRace', 'race', 'mcp_race_delete', [ID]],
+    ['updateNote', 'note', 'mcp_note_update', [ID, {}]],
+    ['deleteNote', 'note', 'mcp_note_delete', [ID]],
+  ]
+  for (const [method, kind, wrapper, args] of cases) {
+    calls.length = 0
+    await data[method](...args)
+    assert.deepEqual(calls.map((c) => c[0]), ['mcp_assert_ai_access', wrapper], method)
+    assert.deepEqual(calls[0][1], { p_token_hash: 'h', p_scope: 'plans:write', p_kind: kind, p_id: ID }, method)
+  }
+  blocked = true
+  for (const [method, , , args] of cases) {
+    calls.length = 0
+    await assert.rejects(data[method](...args), /turned off AI access/, method)
+    assert.equal(calls.length, 1, method)
+  }
+  calls.length = 0
+  await assert.rejects(data.saveGymSession(ID, []), /turned off AI access/)
+  assert.deepEqual(calls.map((c) => c[0]), ['mcp_assert_ai_access'])
+  assert.equal(calls[0][1].p_kind, 'activity')
+})
+
+test('by-id guard migration: service-role only, derives the user from the token, silent for non-coached rows', () => {
+  const guard = readFileSync(new URL('../../../supabase/migrations/20270200000000_coach_ai_by_id.sql', import.meta.url), 'utf8')
+  assert.match(guard, /REVOKE ALL ON FUNCTION public\.mcp_assert_ai_access\(TEXT, TEXT, TEXT, UUID\) FROM PUBLIC, anon, authenticated;/)
+  assert.match(guard, /GRANT EXECUTE ON FUNCTION public\.mcp_assert_ai_access\(TEXT, TEXT, TEXT, UUID\) TO service_role;/)
+  assert.ok(!/TO (authenticated|anon)\b/.test(guard))
+  assert.match(guard, /mcp_token_user\(p_token_hash, p_scope\)/)
+  assert.match(guard, /v_rider = v_user OR NOT public\.is_coach_of\(v_rider\) THEN\s+RETURN;/)
+})
