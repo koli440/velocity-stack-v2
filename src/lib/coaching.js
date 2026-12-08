@@ -230,7 +230,7 @@ export async function updateActivityGear(client, activityId, changes) {
 export async function fetchCoachEdits(client, riderId, limit = 50) {
   const { data, error } = await client
     .from('coach_edits')
-    .select('id, coach_id, table_name, row_id, action, old_values, new_values, created_at')
+    .select('id, coach_id, table_name, row_id, action, old_values, new_values, created_at, via')
     .eq('rider_id', riderId)
     .order('created_at', { ascending: false })
     .limit(limit)

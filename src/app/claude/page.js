@@ -56,6 +56,8 @@ const TOOLS = [
   ['get_fitness', 'Fitness, fatigue and form with the daily trend.'],
   ['get_compliance', 'Planned vs completed workouts and load between two dates, per week.'],
   ['get_roster', 'For coaches with AI coach tools: one line per athlete with form, compliance, readiness, next A race and warnings.'],
+  ['draft_athlete_message', 'For coaches with AI coach tools: drafts a chat message to an athlete. Nothing is sent.'],
+  ['send_athlete_message', 'For coaches with AI coach tools: sends a draft after the coach confirms it, labelled “via Claude”.'],
   ['get_macro_plan', 'Your season plan, when your coach has published one (or, for coaches, an athlete’s plan).'],
 ]
 

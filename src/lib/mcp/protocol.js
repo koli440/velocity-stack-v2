@@ -1,5 +1,7 @@
 // Minimal, stateless MCP server core (Streamable HTTP, JSON responses; docs/mcp.md). Pure: no I/O of its own.
-// Methods: initialize, ping, tools/list, tools/call; notifications are accepted (no response).
+// Methods: initialize, ping, tools/list, tools/call, prompts/list, prompts/get; notifications are accepted (no response).
+
+import { listPrompts, getPrompt } from './prompts.js'
 
 export const SUPPORTED_PROTOCOL_VERSIONS = Object.freeze(['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'])
 export const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0]
@@ -18,6 +20,8 @@ export const INSTRUCTIONS = [
   'get_athlete shows ai_coach_tools = true, to evaluate the athlete with get_athlete, list_activities, get_activity,',
   'list_templates, run_template, get_fitness and get_compliance (planned vs done); get_roster gives a coach one line per',
   'athlete with warnings, the place to start a weekly review.',
+  'Coaches message an athlete in two steps: draft_athlete_message, show the draft to the coach, and send_athlete_message',
+  'only after the coach confirms. Prompts: coach_weekly_review, coach_plan_block, coach_review_activity.',
 ].join(' ')
 
 export const RPC_ERRORS = Object.freeze({ PARSE: -32700, INVALID_REQUEST: -32600, METHOD_NOT_FOUND: -32601, INVALID_PARAMS: -32602, INTERNAL: -32603 })
@@ -49,7 +53,7 @@ export async function handleMessage(msg, server) {
       case 'initialize':
         return rpcResult(id, {
           protocolVersion: negotiateVersion(params?.protocolVersion),
-          capabilities: { tools: { listChanged: false } },
+          capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
           serverInfo: { ...SERVER_INFO },
           instructions: INSTRUCTIONS,
         })
@@ -64,6 +68,13 @@ export async function handleMessage(msg, server) {
         const result = await server.callTool(params.name, args)
         if (result?.unknownTool) return rpcError(id, RPC_ERRORS.INVALID_PARAMS, `Unknown tool: ${params.name}`)
         return rpcResult(id, result)
+      }
+      case 'prompts/list':
+        return rpcResult(id, { prompts: listPrompts() })
+      case 'prompts/get': {
+        const prompt = typeof params?.name === 'string' ? getPrompt(params.name, params.arguments) : null
+        if (!prompt) return rpcError(id, RPC_ERRORS.INVALID_PARAMS, `Unknown prompt: ${params?.name}`)
+        return rpcResult(id, prompt)
       }
       default:
         return rpcError(id, RPC_ERRORS.METHOD_NOT_FOUND, `Method not found: ${method}`)

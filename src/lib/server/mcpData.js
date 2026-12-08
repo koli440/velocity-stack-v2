@@ -131,6 +131,10 @@ export function createMcpData({ service, tokenHash, userId }) {
     createMorningCheck: ({ date, fields }) => rpc('mcp_morning_check_create', { p_date: date, p_fields: fields }),
     updateMorningCheck: (id, fields) => rpc('mcp_morning_check_update', { p_id: id, p_fields: fields }),
 
+    // Coach messages through Claude (20270201000000_coach_ai_messages.sql): a draft first, sent only by its id.
+    draftMessage: ({ riderId, body }) => rpc('mcp_message_draft', { p_rider: riderId, p_body: body }),
+    sendMessage: (draftId) => rpc('mcp_message_send', { p_draft: draftId }),
+
     // Effective-dated FTP / LT / weight entries valid on `date`, and the write (acting as the token user).
     thresholdsAt: ({ riderId, date }) => rpc('mcp_thresholds_at', { p_rider: riderId, p_date: date }),
     updateThresholds: ({ riderId, date, ftpW, lt, weightKg }) =>

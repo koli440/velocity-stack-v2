@@ -184,12 +184,12 @@ const TABLE_LABELS = Object.freeze({
 })
 const ACTION_VERBS = Object.freeze({ INSERT: 'added', UPDATE: 'updated', DELETE: 'removed' })
 
-/** One-line description of a coach_edits row: "Amy updated FTP · 2026-06-10". */
+/** One-line description of a coach_edits row: "Amy updated FTP · 2026-06-10" ("Amy updated FTP via Claude · ..." when made through the connector). */
 export function describeCoachEdit(edit, coachName) {
   const what = TABLE_LABELS[edit?.table_name] || 'settings'
   const verb = ACTION_VERBS[String(edit?.action || '').toUpperCase()] || 'changed'
   const date = edit?.created_at ? new Date(edit.created_at).toISOString().slice(0, 10) : null
-  return `${coachName || 'Your coach'} ${verb} ${what}${date ? ` · ${date}` : ''}`
+  return `${coachName || 'Your coach'} ${verb} ${what}${edit?.via === 'claude' ? ' via Claude' : ''}${date ? ` · ${date}` : ''}`
 }
 
 // Athlete pages whose data queries only need the rider id (access is enforced by RLS), so they can
