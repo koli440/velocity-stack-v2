@@ -11,7 +11,7 @@ Velocity Stack is only as good as the rides it gets. The same session can arrive
 1. Connect the platform your bike computer uploads to: **Garmin** or **Wahoo**.
 2. Riding indoors on Zwift, MyWhoosh and the like? Add **Intervals.icu**.
 3. Bring in your **history** once, with Wahoo or Intervals.icu, a .fit upload or your Strava export.
-4. Use **Strava** only when nothing else fits.
+4. Use **Strava** only when nothing else fits, and not as your only source.
 
 All of it lives on the [Connections](/connections) page, in that order.
 
@@ -39,7 +39,9 @@ SRM head units have no cloud sync, so copy the .fit files off the unit and impor
 
 Strava connects too, but it is a secondary source here. Strava limits how many riders one app may connect and how much data it may read, so places are limited and a long history arrives slowly. If your device or app can sync to Garmin, Wahoo or Intervals.icu, use that instead and you'll get the original file as well.
 
-Want your Strava history? The quickest way is your own Strava data export. Download the archive from your Strava settings and import it here: [Import your Strava rides](/import/strava). It brings years of rides in at once, and it doesn't need a Strava connection at all. There is more detail in [How to export your Strava data](/blog/export-strava-data).
+Please don't make Strava your only source. We may need to stop offering the Strava connection in the future. If that happens, rides you have already imported stay in Velocity Stack, but new rides would no longer arrive from Strava. Connecting Garmin, Wahoo or Intervals.icu now means nothing changes for you if it does.
+
+Want your Strava history? The quickest way is your own Strava data export. Download the archive from your Strava settings and import it here: [Import your Strava rides](/import/strava). It brings years of rides in at once, and it doesn't need a Strava connection at all, so it also works as your backup. There is more detail in [How to export your Strava data](/blog/export-strava-data).
 
 ## If a ride arrives twice
 
