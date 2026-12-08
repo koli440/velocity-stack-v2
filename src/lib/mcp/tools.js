@@ -24,6 +24,7 @@ export const MAX_RANGE_DAYS = 366
 export const MAX_ACTIVITY_RANGE_DAYS = 366
 export const MAX_ACTIVITIES = 100
 export const MAX_FITNESS_DAYS = 365
+export const MESSAGE_MAX = 4000
 
 // ---- Input helpers -----------------------------------------------------------------------------
 
@@ -672,6 +673,47 @@ export const TOOLS = {
     },
   },
 
+  draft_athlete_message: {
+    scope: 'plans:write',
+    title: 'Draft a message to an athlete',
+    description: 'Coaches: prepares a chat message to one of your athletes and returns it with a draft_id. Nothing is sent. '
+      + 'Show the draft to the coach word for word and call send_athlete_message only after the coach confirms it. Drafts expire after 24 hours.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        athlete_id: { type: 'string', description: 'The athlete (see get_athlete -> coached_athletes)' },
+        text: { type: 'string', description: `The message, up to ${MESSAGE_MAX} characters` },
+      },
+      required: ['athlete_id', 'text'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    when: (caps) => !!caps?.coach_ai && (caps?.athletes || []).length > 0,
+    async run(args, { data }) {
+      onlyKeys(args, ['athlete_id', 'text'])
+      const riderId = uuidArg(args.athlete_id, 'athlete_id')
+      const text = stringArg(args.text, 'text', { max: MESSAGE_MAX, optional: false })
+      if (!text.trim()) fail('text must not be empty')
+      const draft = await data.draftMessage({ riderId, body: text.trim() })
+      return { ...draft, sent: false, next: 'Show this draft to the coach. Send it with send_athlete_message(draft_id) only after they confirm.' }
+    },
+  },
+
+  send_athlete_message: {
+    scope: 'plans:write',
+    title: 'Send a confirmed message to an athlete',
+    description: 'Coaches: sends a draft from draft_athlete_message to the athlete\'s chat, as the coach and labelled "via Claude". '
+      + 'Only call this after the coach has seen the draft and confirmed it. The athlete is notified; a sent message cannot be unsent here.',
+    inputSchema: { type: 'object', properties: { draft_id: { type: 'string' } }, required: ['draft_id'], additionalProperties: false },
+    annotations: WRITE,
+    write: true,
+    when: (caps) => !!caps?.coach_ai && (caps?.athletes || []).length > 0,
+    async run(args, { data }) {
+      onlyKeys(args, ['draft_id'])
+      return { sent: true, ...(await data.sendMessage(uuidArg(args.draft_id, 'draft_id'))) }
+    },
+  },
+
   get_macro_plan: {
     scope: 'plans:read',
     title: 'Get the macro (season) plan',
@@ -1135,6 +1177,8 @@ export function toolErrorMessage(err) {
     'Morning check not found', 'A morning check already exists for this day', 'Invalid morning check values', 'Invalid threshold values', 'Nothing to update',
     'Only gym sessions have exercises and sets', 'Only gym workouts have exercises', 'Invalid exercises', 'Too many exercises', 'Too many sets',
     'This athlete turned off AI access for their coach', 'AI coach tools are not enabled for your account',
+    'Pick one of your athletes', 'Message must be 1 to 4000 characters', 'Too many unsent drafts', 'Draft not found or expired',
+    'Draft was already sent', 'Chat is read-only', 'Too many messages, try again later',
   ]
   const hit = known.find((k) => msg.includes(k))
   return hit ? msg.slice(msg.indexOf(hit)).split('\n')[0].slice(0, 200) : 'Something went wrong. Please try again.'

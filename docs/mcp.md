@@ -62,7 +62,7 @@ Claude Code: `claude mcp add --transport http velocity-stack https://www.velocit
 `POST /api/mcp` - MCP Streamable HTTP, stateless: every POST carries one JSON-RPC message (or a batch of up to 20)
 and gets a JSON response (`202` without body for notifications). No session id, no server-initiated stream:
 `GET` / `DELETE` return `405`. Protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` (the
-client's version is echoed when supported). Methods: `initialize`, `ping`, `tools/list`, `tools/call`. Hand-written
+client's version is echoed when supported). Methods: `initialize`, `ping`, `tools/list`, `tools/call`, `prompts/list`, `prompts/get`. Hand-written
 (`src/lib/mcp/protocol.js`), no SDK dependency.
 
 - `Authorization: Bearer <access token>` of the OAuth provider (1 h, refreshed with rotating refresh tokens).
@@ -214,6 +214,18 @@ latest morning-check readiness, next A race and warnings with the fixed v1 limit
 (`ROSTER_LIMITS`: TSB < -30, ramp > 8 per week, < 70% of planned load in 7 days, a "consider recovery" check from today
 or yesterday, no activity for 5+ days). Athletes with `ai_access = false` are listed without data; one athlete's failure
 is reported on their line only.
+
+**Messages and the "via Claude" label (`20270201000000_coach_ai_messages.sql`).** `draft_athlete_message(athlete_id, text)`
+(not destructive) stores a draft in `mcp_message_drafts` (24 h, max 50 unsent per coach, no client access) and returns it;
+`send_athlete_message(draft_id)` (destructive, so the client asks the coach first) sends only the token user's own unexpired,
+unsent draft through the app's `send_chat_message` after re-checking flag, relationship and opt-out. Both are listed only
+with `coach_ai` and at least one athlete. `mcp_act_as` also sets the transaction-local `app.via = 'claude'`; the
+`stamp_via` trigger copies it into `coach_edits.via` and `chat_messages.via` on insert (client values overwritten, updates
+keep the stored value). The coach-changes list shows "... via Claude" and the chat shows "· via Claude".
+
+**Prompts** (`src/lib/mcp/prompts.js`, `prompts/list` / `prompts/get`): `coach_weekly_review`, `coach_plan_block(athlete,
+weeks?)`, `coach_review_activity(athlete)`. Static text that walks Claude through the tools; every write still waits
+for the coach's confirmation.
 
 **Athlete opt-out.** `profiles.coach_ai_access` (default TRUE, Settings > Coaching > Coach AI access, written by the
 athlete like `route_map_sharing`). When FALSE, `mcp_resolve_rider` refuses every connector call by the coach that names

@@ -137,7 +137,7 @@ export default function ChatThread({ id, riderId = null, athleteName = null }) {
                 {m.activity && <Link href={contextualHref(`/activities/${m.activity.id}`, riderId)} className={`${link} text-xs mt-1`}>Activity: {m.activity.title}</Link>}
                 {m.workout && <p className="text-xs mt-1 font-semibold">Workout: {m.workout.title}</p>}
                 <p className={`text-xs mt-1 flex flex-wrap items-center gap-x-3 ${mine ? 'text-white/90' : 'text-slate-600 dark:text-slate-300'}`}>
-                  <span>{new Date(m.created_at).toLocaleString()}{m.edited_at && ' · edited'}</span>
+                  <span>{new Date(m.created_at).toLocaleString()}{m.via === 'claude' && ' · via Claude'}{m.edited_at && ' · edited'}</span>
                   {!m.deleted && thread.can_send && mine && canEditMessage(m, me) && <button type="button" onClick={() => edit(m)} className={link}>Edit</button>}
                   {!m.deleted && thread.can_send && mine && <button type="button" onClick={() => remove(m)} className={link}>Delete</button>}
                   {!m.deleted && !mine && <button type="button" onClick={() => report(m)} className={link}>Report</button>}
