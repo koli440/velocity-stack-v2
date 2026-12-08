@@ -54,6 +54,8 @@ const TOOLS = [
   ['list_templates', 'Analysis templates you can run.'],
   ['run_template', 'Runs a template on one of your activities.'],
   ['get_fitness', 'Fitness, fatigue and form with the daily trend.'],
+  ['get_compliance', 'Planned vs completed workouts and load between two dates, per week.'],
+  ['get_roster', 'For coaches with AI coach tools: one line per athlete with form, compliance, readiness, next A race and warnings.'],
   ['get_macro_plan', 'Your season plan, when your coach has published one (or, for coaches, an athlete’s plan).'],
 ]
 

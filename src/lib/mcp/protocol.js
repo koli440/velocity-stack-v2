@@ -16,7 +16,8 @@ export const INSTRUCTIONS = [
   'Evaluate training with list_activities, get_activity, run_template and get_fitness (fitness = CTL, fatigue = ATL, form = TSB).',
   'Coaches can pass athlete_id (see get_athlete -> coached_athletes) to plan in an athlete\'s calendar and, when',
   'get_athlete shows ai_coach_tools = true, to evaluate the athlete with get_athlete, list_activities, get_activity,',
-  'list_templates, run_template and get_fitness.',
+  'list_templates, run_template, get_fitness and get_compliance (planned vs done); get_roster gives a coach one line per',
+  'athlete with warnings, the place to start a weekly review.',
 ].join(' ')
 
 export const RPC_ERRORS = Object.freeze({ PARSE: -32700, INVALID_REQUEST: -32600, METHOD_NOT_FOUND: -32601, INVALID_PARAMS: -32602, INTERNAL: -32603 })
