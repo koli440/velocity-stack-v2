@@ -18,6 +18,9 @@ import { wattsPerKg } from '../lib/wkg'
 import { BASELINE_PERIOD_LABELS, BASELINE_PERIODS } from '../lib/baselineCurves'
 import ChartTooltip from '@/components/ChartTooltip'
 import { TOOLTIP_CURSOR_LINE } from '@/lib/chartTooltip'
+import { curveOverlays, hasOverlay } from '../lib/curveOverlays'
+import { curveOverlayElements } from './curveOverlayElements'
+import ZonesToggle from './ZonesToggle'
 
 const DURATION_ORDER = [
   '1s', '5s', '10s', '15s', '30s',
@@ -38,7 +41,7 @@ const METRICS = [
 // (no lower date bound), so it benefits from identical per-point activity attribution.
 const ALL_TIME = BASELINE_PERIODS.ALL_TIME
 
-const PERIOD_OPTIONS = [
+export const PERIOD_OPTIONS = [
   { key: ALL_TIME, label: 'All-time' },
   { key: BASELINE_PERIODS.LAST_30_DAYS, label: BASELINE_PERIOD_LABELS[BASELINE_PERIODS.LAST_30_DAYS] },
   { key: BASELINE_PERIODS.LAST_90_DAYS, label: BASELINE_PERIOD_LABELS[BASELINE_PERIODS.LAST_90_DAYS] },
@@ -54,12 +57,14 @@ export default function DurationalCurvesChart({
   baselineLoading = false,
   weightKg = null, // activity weight snapshot (issue #143): enables the W/kg tab
   onPeriodChange, // (period: string, customRange?: { start: string, end: string }) => void
+  activity = null, // activity row: its FTP / LT / zone snapshots are drawn as zone bands and threshold lines
 }) {
   const contextHref = useContextHref()
   const [activeMetric, setActiveMetric] = useState('Cadence')
   const [showBaseline, setShowBaseline] = useState(true)
   const [period, setPeriod] = useState(ALL_TIME)
   const [customRange, setCustomRange] = useState({ start: '', end: '' })
+  const [showZones, setShowZones] = useState(true)
 
   const visibleMetrics = METRICS.filter((m) => !m.perKg || weightKg)
   const currentMetricConfig = visibleMetrics.find((m) => m.key === activeMetric) || visibleMetrics[0]
@@ -68,6 +73,11 @@ export default function DurationalCurvesChart({
   const convert = (v) => (currentMetricConfig.perKg ? wattsPerKg(v, weightKg) : v)
   const activeCurveRaw = Object.fromEntries(
     Object.entries(curves[dataKey] || {}).map(([k, v]) => [k, convert(v)]).filter(([, v]) => v != null)
+  )
+
+  const overlay = useMemo(
+    () => curveOverlays(currentMetricConfig.key, activity, { weightKg }),
+    [currentMetricConfig.key, activity, weightKg]
   )
 
   const isCustomPeriod = period === BASELINE_PERIODS.CUSTOM
@@ -132,6 +142,8 @@ export default function DurationalCurvesChart({
       }
     })
 
+  const chartTop = chartData.reduce((m, d) => Math.max(m, d.current ?? 0, d.baseline ?? 0), 0)
+
   return (
     <div className="glass-dense w-full bg-white dark:bg-surface-darkCard p-6 rounded-3xl border border-slate-200 dark:border-surface-darkBorder shadow-xs">
       {/* Top bar with tabs */}
@@ -146,6 +158,7 @@ export default function DurationalCurvesChart({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {hasOverlay(overlay) && <ZonesToggle on={showZones} onToggle={() => setShowZones(!showZones)} estimated={overlay.estimated} />}
           {(masterCurves || baselineCurves || onPeriodChange) && (
             <button
               type="button"
@@ -254,6 +267,7 @@ export default function DurationalCurvesChart({
                 tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
                 domain={['auto', 'auto']}
               />
+              {showZones && curveOverlayElements(overlay, 'y', chartTop)}
               <Tooltip
                 cursor={TOOLTIP_CURSOR_LINE}
                 content={

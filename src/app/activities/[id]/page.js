@@ -18,6 +18,7 @@ import { deleteActivity } from '../../../lib/activityActions'
 import { syncFeedData } from '../../../lib/feedSync'
 import { removeActivityPhotoFiles } from '../../../lib/activityPhotos'
 import DurationalCurvesChart from '../../../components/DurationalCurvesChart'
+import SustainedCurvesChart from '../../../components/SustainedCurvesChart'
 import ActivityStreamsChart from '../../../components/ActivityStreamsChart'
 import ActivityMetricsGrid from '../../../components/ActivityMetricsGrid'
 import TemplateRunsSection from '../../../components/TemplateRunsSection'
@@ -86,6 +87,11 @@ function ActivityDetail() {
   const [masterCurves, setMasterCurves] = useState(null)
   const [baselineCurves, setBaselineCurves] = useState(null)
   const [baselineLoading, setBaselineLoading] = useState(false)
+  // "Longest time at or above X" curves: baseline per period + backfill of older rides.
+  const [sustainedBaseline, setSustainedBaseline] = useState(null)
+  const [sustainedLoading, setSustainedLoading] = useState(false)
+  const [sustainedBackfill, setSustainedBackfill] = useState(0)
+  const sustainedPeriodRef = useRef({ period: 'all_time', customRange: null })
   // Matched windows of every template run toggled "on chart" (issues #14, #66),
   // overlaid on the stream charts via ActivityStreamsChart's highlightWindows prop.
   const [highlightWindows, setHighlightWindows] = useState([])
@@ -159,6 +165,9 @@ function ActivityDetail() {
           // period-scoped RPC so it has the same per-point activity attribution/link
           // as every other baseline period (the legacy master-curves RPC above does not).
           await fetchBaselineCurves(act.user_id, 'all_time')
+          fetchSustainedBaseline(act.user_id, 'all_time').then((data) => {
+            if (data?.pending > 0) backfillSustained(act.user_id)
+          })
         }
       }
 
@@ -204,6 +213,62 @@ function ActivityDetail() {
     } finally {
       setBaselineLoading(false)
     }
+  }
+
+  // "Longest time at or above X" baseline for a period (same periods as the durational baseline).
+  const fetchSustainedBaseline = async (userId, period, customRange) => {
+    sustainedPeriodRef.current = { period, customRange: customRange || null }
+    setSustainedLoading(true)
+    try {
+      const rpcArgs = { p_user_id: userId, p_period: period }
+      if (period === 'custom' && customRange) {
+        rpcArgs.p_start_date = customRange.start
+        rpcArgs.p_end_date = customRange.end
+      }
+      const { data, error } = await supabase.rpc('get_athlete_sustained_baseline', rpcArgs)
+      if (error) throw error
+      setSustainedBaseline(data)
+      return data
+    } catch (err) {
+      console.warn('Sustained baseline RPC failed:', err)
+      setSustainedBaseline(null)
+      return null
+    } finally {
+      setSustainedLoading(false)
+    }
+  }
+
+  // Older rides get their sustained curve computed server-side in small batches, once.
+  const backfillSustained = async (userId) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) return
+    let lastRemaining = Infinity
+    for (let round = 0; round < 500; round++) {
+      let json
+      try {
+        const res = await fetch('/api/activities/sustained-curves', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify({ riderId: userId }),
+        })
+        if (!res.ok) break
+        json = await res.json()
+      } catch {
+        break
+      }
+      const remaining = Number(json?.remaining) || 0
+      setSustainedBackfill(remaining)
+      if (!json?.updated || remaining === 0 || remaining >= lastRemaining) break
+      lastRemaining = remaining
+    }
+    setSustainedBackfill(0)
+    const { period, customRange } = sustainedPeriodRef.current
+    fetchSustainedBaseline(userId, period, customRange)
+  }
+
+  const handleSustainedPeriodChange = (period, customRange) => {
+    if (!activity?.user_id) return
+    fetchSustainedBaseline(activity.user_id, period, customRange)
   }
 
   // Wired to DurationalCurvesChart's period selector (issue #28).
@@ -619,6 +684,20 @@ function ActivityDetail() {
           baselineLoading={baselineLoading}
           weightKg={sharedView ? null : weightFromActivity(activity)}
           onPeriodChange={handleBaselinePeriodChange}
+          activity={segmentView.activity}
+        />
+      )}
+
+      {/* 4a. Longest time at or above each value (the v1 model), next to the best averages above */}
+      {!isOffBike && (
+        <SustainedCurvesChart
+          timeSeries={segmentView.activity.time_series}
+          activity={segmentView.activity}
+          baseline={sustainedBaseline}
+          baselineLoading={sustainedLoading}
+          backfillRemaining={sustainedBackfill}
+          weightKg={sharedView ? null : weightFromActivity(activity)}
+          onPeriodChange={handleSustainedPeriodChange}
         />
       )}
 
