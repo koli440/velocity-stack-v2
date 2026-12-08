@@ -20,10 +20,11 @@ export function curveOverlayElements(overlay, axis, top) {
         key={`band-${b.label}`}
         {...range}
         fill={b.color}
-        fillOpacity={0.1}
-        stroke="none"
+        fillOpacity={0.2}
+        stroke={b.color}
+        strokeOpacity={0.35}
         ifOverflow="hidden"
-        label={{ value: b.label, position: axis === 'x' ? 'insideBottom' : 'insideRight', fill: b.color, fontSize: 9, fontWeight: 700 }}
+        label={{ value: b.label, position: axis === 'x' ? 'insideBottom' : 'insideRight', fill: b.color, fontSize: 11, fontWeight: 800 }}
       />
     )
   }

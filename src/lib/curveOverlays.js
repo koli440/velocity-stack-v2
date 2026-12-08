@@ -10,7 +10,8 @@ import { zonesFromActivity, zoneRanges } from './powerZones.js'
 import { ltFromActivity } from './lactateThresholds.js'
 import { wattsPerKg } from './wkg.js'
 
-export const ZONE_COLORS = ['#94a3b8', '#22c55e', '#eab308', '#f97316', '#ef4444', '#a855f7']
+// Bright enough to read as bands on the dark theme as well as the light one.
+export const ZONE_COLORS = ['#60a5fa', '#22c55e', '#facc15', '#fb923c', '#f43f5e', '#d946ef']
 
 /**
  * @param {string} metric - chart metric key: Power | PowerWkg | HeartRate | Cadence | Speed | Torque

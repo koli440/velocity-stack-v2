@@ -60,14 +60,16 @@ export default function DurationalCurvesChart({
   activity = null, // activity row: its FTP / LT / zone snapshots are drawn as zone bands and threshold lines
 }) {
   const contextHref = useContextHref()
-  const [activeMetric, setActiveMetric] = useState('Cadence')
+  // Power first (when the ride has it): that is where the zones and thresholds are drawn.
+  const [activeMetric, setActiveMetric] = useState(null)
   const [showBaseline, setShowBaseline] = useState(true)
   const [period, setPeriod] = useState(ALL_TIME)
   const [customRange, setCustomRange] = useState({ start: '', end: '' })
   const [showZones, setShowZones] = useState(true)
 
   const visibleMetrics = METRICS.filter((m) => !m.perKg || weightKg)
-  const currentMetricConfig = visibleMetrics.find((m) => m.key === activeMetric) || visibleMetrics[0]
+  const defaultMetric = curves.Power && Object.keys(curves.Power).length ? 'Power' : 'Cadence'
+  const currentMetricConfig = visibleMetrics.find((m) => m.key === (activeMetric || defaultMetric)) || visibleMetrics[0]
   // W/kg views are the Power curves divided by the ride's weight (baseline: at this ride's weight).
   const dataKey = currentMetricConfig.source || currentMetricConfig.key
   const convert = (v) => (currentMetricConfig.perKg ? wattsPerKg(v, weightKg) : v)
