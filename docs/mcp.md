@@ -223,6 +223,16 @@ with `coach_ai` and at least one athlete. `mcp_act_as` also sets the transaction
 `stamp_via` trigger copies it into `coach_edits.via` and `chat_messages.via` on insert (client values overwritten, updates
 keep the stored value). The coach-changes list shows "... via Claude" and the chat shows "· via Claude".
 
+**Private coach notes (`20270202000000_coach_ai_private_notes.sql`).** `list_coach_notes(athlete_id, tag?, query?)`,
+`create_coach_note(athlete_id, text, title?, date?, tags?, pinned?)` and `update_coach_note(id, ...)` expose the coach's own
+notes about an athlete (`coach_notes`, the Notes tab of the coach module) so Claude has the athlete's goals and context.
+Listed only with `coach_ai`, `coach_notes` (= `coach_module_enabled`, new in `mcp_capabilities`) and at least one athlete.
+`mcp_coach_notes_list` / `mcp_coach_note_save` resolve the athlete through `mcp_resolve_coach_ai_rider` (active relationship,
+flag, opt-out) and then call the app's `coach_notes_list` / `coach_note_save` acting as the coach. Claude never shares a
+note: new notes are private, sharing / activity / workout links are kept, and notes already shared with the athlete are
+read-only here. No delete tool (the coach deletes in the app). `coach_notes.via` is stamped by `stamp_via`; the Notes tab
+shows "· via Claude".
+
 **Prompts** (`src/lib/mcp/prompts.js`, `prompts/list` / `prompts/get`): `coach_weekly_review`, `coach_plan_block(athlete,
 weeks?)`, `coach_review_activity(athlete)`. Static text that walks Claude through the tools; every write still waits
 for the coach's confirmation.

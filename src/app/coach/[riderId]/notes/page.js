@@ -194,7 +194,7 @@ export default function AthleteNotesPage() {
               </div>
               <p className="text-sm whitespace-pre-wrap break-words text-slate-800 dark:text-slate-200">{n.body}</p>
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                {n.note_date}{(n.tags || []).length ? ` · ${n.tags.map((t) => NOTE_TAG_LABELS[t] || t).join(', ')}` : ''}
+                {n.note_date}{(n.tags || []).length ? ` · ${n.tags.map((t) => NOTE_TAG_LABELS[t] || t).join(', ')}` : ''}{n.via === 'claude' && ' · via Claude'}
               </p>
             </li>
           ))}

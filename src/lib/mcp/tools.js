@@ -7,6 +7,7 @@ import {
 } from '../plannedWorkouts.js'
 import { RACE_DISCIPLINES, RACE_PRIORITIES, RACE_NAME_MAX, RACE_LOCATION_MAX, RACE_NOTES_MAX, validateRace } from '../calendarRaces.js'
 import { NOTE_TITLE_MAX, NOTE_BODY_MAX, validateNote } from '../calendarNotes.js'
+import { NOTE_TAGS as COACH_NOTE_TAGS, NOTE_TITLE_MAX as COACH_NOTE_TITLE_MAX, NOTE_BODY_MAX as COACH_NOTE_BODY_MAX, validateNote as validateCoachNote } from '../coachNotes.js'
 import { validateMorningCheck, RHR_MIN, RHR_MAX, RMSSD_MIN, RMSSD_MAX, MORNING_NOTE_MAX } from '../morningCheck.js'
 import { readinessByDay, baselineFor, addDaysKey, LOOKBACK_DAYS, STATUS_LABELS, GUIDANCE_NOTE } from '../morningReadiness.js'
 import { validateFtpEntry } from '../ftpHistory.js'
@@ -187,6 +188,43 @@ export function noteView(n) {
   }
 }
 
+/** A coach_notes row (the coach's private note about an athlete) -> tool output. */
+export function coachNoteView(n) {
+  if (!n) return null
+  return {
+    id: n.id,
+    athlete_id: n.rider_id,
+    date: n.note_date,
+    title: n.title || '',
+    text: n.body || '',
+    tags: n.tags || [],
+    pinned: !!n.pinned,
+    shared_with_athlete: !!n.shared_with_rider,
+    written_via_claude: n.via === 'claude',
+    updated_at: n.updated_at || null,
+  }
+}
+
+/** Coach note fields given (partial), validated like the app's notes page (coachNotes.validateNote). */
+export function coachNoteFields(args, { create = false } = {}) {
+  const out = {}
+  if (args.text !== undefined) out.body = (stringArg(args.text, 'text') ?? '').trim()
+  if (args.title !== undefined) out.title = (stringArg(args.title, 'title') ?? '').trim()
+  if (args.date !== undefined) out.note_date = dayArg(args.date, 'date')
+  if (args.pinned !== undefined) {
+    if (typeof args.pinned !== 'boolean') fail('pinned must be true or false')
+    out.pinned = args.pinned
+  }
+  if (args.tags !== undefined) {
+    if (!Array.isArray(args.tags) || args.tags.some((t) => typeof t !== 'string')) fail(`tags must be a list of: ${COACH_NOTE_TAGS.join(', ')}`)
+    out.tags = [...new Set(args.tags.map((t) => t.toLowerCase()))]
+  }
+  if ((create || out.body !== undefined) && !out.body) fail('text must not be empty')
+  const problem = validateCoachNote({ title: out.title ?? '', body: out.body ?? 'x', tags: out.tags || [] })
+  if (problem) fail(problem)
+  return out
+}
+
 /** Race fields given (partial), validated with the app's validateRace against a valid baseline. */
 export function raceFields(args, { create = false } = {}) {
   const draft = {}
@@ -345,6 +383,9 @@ const exercisesSchema = (setProps, description) => ({
   },
 })
 const PLANNED_EXERCISES_HELP = 'Gym workouts only: the prescribed exercises with their sets, reps (or a rep range with reps_max), weight, RPE / RIR and rest. Shown in the planned workout in the app.'
+
+// Private coach notes: coach_ai flag, the coach module (where coach notes live) and at least one athlete.
+const coachNotesAvailable = (caps) => !!caps?.coach_ai && !!caps?.coach_notes && (caps?.athletes || []).length > 0
 
 const RO = { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
 // Every tool that changes stored data is marked destructive (directory review rule), so Claude confirms it.
@@ -714,6 +755,95 @@ export const TOOLS = {
     },
   },
 
+  list_coach_notes: {
+    scope: 'plans:read',
+    title: 'List private coach notes about an athlete',
+    description: 'Coaches: your own notes about one athlete (context, goals, injuries, feedback), newest first with pinned notes on top. '
+      + 'Unless shared_with_athlete is true the athlete never sees them. Read them before planning or reviewing an athlete. '
+      + 'Different from list_notes (calendar day notes shared with the athlete).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        athlete_id: { type: 'string', description: 'The athlete (see get_athlete -> coached_athletes)' },
+        tag: { type: 'string', enum: [...COACH_NOTE_TAGS], description: 'Only notes with this tag' },
+        query: { type: 'string', maxLength: 200, description: 'Only notes whose title or text contains this' },
+      },
+      required: ['athlete_id'],
+      additionalProperties: false,
+    },
+    annotations: RO,
+    when: coachNotesAvailable,
+    async run(args, { data }) {
+      onlyKeys(args, ['athlete_id', 'tag', 'query'])
+      const riderId = uuidArg(args.athlete_id, 'athlete_id')
+      if (args.tag !== undefined && !COACH_NOTE_TAGS.includes(args.tag)) fail(`tag must be one of: ${COACH_NOTE_TAGS.join(', ')}`)
+      const q = String(stringArg(args.query, 'query', { max: 200 }) ?? '').trim().toLowerCase()
+      const notes = ((await data.listCoachNotes({ riderId })) || []).map(coachNoteView)
+        .filter((n) => !args.tag || n.tags.includes(args.tag))
+        .filter((n) => !q || `${n.title}\n${n.text}`.toLowerCase().includes(q))
+      return { athlete_id: riderId, notes }
+    },
+  },
+
+  create_coach_note: {
+    scope: 'plans:write',
+    title: 'Add a private coach note about an athlete',
+    description: `Coaches: saves a private note about one athlete (e.g. goals, context, injury history, feedback). The athlete does not see it; it is never shared from here. `
+      + `Text up to ${COACH_NOTE_BODY_MAX} characters, optional title (max ${COACH_NOTE_TITLE_MAX}), tags (${COACH_NOTE_TAGS.join(', ')}), pinned. Labelled "via Claude" in the app.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        athlete_id: { type: 'string', description: 'The athlete (see get_athlete -> coached_athletes)' },
+        text: { type: 'string', maxLength: COACH_NOTE_BODY_MAX },
+        title: { type: 'string', maxLength: COACH_NOTE_TITLE_MAX },
+        date: dateProp('Day the note is about, YYYY-MM-DD (default today)'),
+        tags: { type: 'array', items: { type: 'string', enum: [...COACH_NOTE_TAGS] } },
+        pinned: { type: 'boolean', description: 'Keep on top, e.g. for season goals' },
+      },
+      required: ['athlete_id', 'text'],
+      additionalProperties: false,
+    },
+    annotations: WRITE,
+    write: true,
+    when: coachNotesAvailable,
+    async run(args, { data }) {
+      onlyKeys(args, ['athlete_id', 'text', 'title', 'date', 'tags', 'pinned'])
+      const riderId = uuidArg(args.athlete_id, 'athlete_id')
+      const fields = coachNoteFields(args, { create: true })
+      return { note: coachNoteView(await data.saveCoachNote({ riderId, id: null, fields })) }
+    },
+  },
+
+  update_coach_note: {
+    scope: 'plans:write',
+    title: 'Edit a private coach note',
+    description: 'Coaches: changes the text, title, date, tags or pin of one of your private notes (see list_coach_notes). Fields left out stay as they are. '
+      + 'Notes you shared with the athlete can only be edited in the app.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Note id (see list_coach_notes)' },
+        text: { type: 'string', maxLength: COACH_NOTE_BODY_MAX },
+        title: { type: 'string', maxLength: COACH_NOTE_TITLE_MAX },
+        date: dateProp('New day, YYYY-MM-DD'),
+        tags: { type: 'array', items: { type: 'string', enum: [...COACH_NOTE_TAGS] } },
+        pinned: { type: 'boolean' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    annotations: WRITE,
+    write: true,
+    when: coachNotesAvailable,
+    async run(args, { data }) {
+      onlyKeys(args, ['id', 'text', 'title', 'date', 'tags', 'pinned'])
+      const id = uuidArg(args.id, 'id')
+      const fields = coachNoteFields(args)
+      if (!Object.keys(fields).length) fail('Nothing to update')
+      return { note: coachNoteView(await data.saveCoachNote({ riderId: null, id, fields })) }
+    },
+  },
+
   get_macro_plan: {
     scope: 'plans:read',
     title: 'Get the macro (season) plan',
@@ -823,7 +953,7 @@ export const TOOLS = {
   list_notes: {
     scope: 'plans:read',
     title: 'List calendar notes',
-    description: 'Day notes in the calendar between two dates (inclusive, max 366 days), e.g. sickness, travel, availability. Notes are shared between the athlete and their coach.',
+    description: 'Day notes in the calendar between two dates (inclusive, max 366 days), e.g. sickness, travel, availability. Notes are shared between the athlete and their coach. A coach\'s private notes about an athlete are in list_coach_notes.',
     inputSchema: {
       type: 'object',
       properties: { from: dateProp('First day, YYYY-MM-DD'), to: dateProp('Last day, YYYY-MM-DD'), athlete_id: athleteIdProp },
@@ -1179,6 +1309,9 @@ export function toolErrorMessage(err) {
     'This athlete turned off AI access for their coach', 'AI coach tools are not enabled for your account',
     'Pick one of your athletes', 'Message must be 1 to 4000 characters', 'Too many unsent drafts', 'Draft not found or expired',
     'Draft was already sent', 'Chat is read-only', 'Too many messages, try again later',
+    'Coach note not found', 'Notes shared with the athlete can only be edited in the app', 'Invalid coach note values',
+    'Too many notes for this athlete', 'Too many notes, try again later', 'Note must be 1-4000 characters', 'Title is too long', 'Unknown tag',
+    'Coach module is not enabled',
   ]
   const hit = known.find((k) => msg.includes(k))
   return hit ? msg.slice(msg.indexOf(hit)).split('\n')[0].slice(0, 200) : 'Something went wrong. Please try again.'

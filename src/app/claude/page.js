@@ -58,6 +58,9 @@ const TOOLS = [
   ['get_roster', 'For coaches with AI coach tools: one line per athlete with form, compliance, readiness, next A race and warnings.'],
   ['draft_athlete_message', 'For coaches with AI coach tools: drafts a chat message to an athlete. Nothing is sent.'],
   ['send_athlete_message', 'For coaches with AI coach tools: sends a draft after the coach confirms it, labelled “via Claude”.'],
+  ['list_coach_notes', 'For coaches with AI coach tools: your private notes about an athlete (goals, context, injuries). The athlete never sees them.'],
+  ['create_coach_note', 'For coaches with AI coach tools: saves a private note about an athlete, labelled “via Claude”. Never shared with the athlete.'],
+  ['update_coach_note', 'For coaches with AI coach tools: edits one of your private notes (notes you shared stay editable only in the app).'],
   ['get_macro_plan', 'Your season plan, when your coach has published one (or, for coaches, an athlete’s plan).'],
 ]
 

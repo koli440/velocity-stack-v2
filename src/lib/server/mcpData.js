@@ -44,7 +44,7 @@ export function createMcpData({ service, tokenHash, userId }) {
   const rpc = async (name, args) => check(await service.rpc(name, { p_token_hash: tokenHash, ...args }))
 
   return {
-    /** { user_id, macro_planner, has_macro_plan, coach_ai, athletes: [{ id, name, ai_access }] } */
+    /** { user_id, macro_planner, has_macro_plan, coach_ai, coach_notes, athletes: [{ id, name, ai_access }] } */
     capabilities: () => rpc('mcp_capabilities', {}),
 
     async getAthlete({ riderId = null } = {}) {
@@ -134,6 +134,11 @@ export function createMcpData({ service, tokenHash, userId }) {
     // Coach messages through Claude (20270201000000_coach_ai_messages.sql): a draft first, sent only by its id.
     draftMessage: ({ riderId, body }) => rpc('mcp_message_draft', { p_rider: riderId, p_body: body }),
     sendMessage: (draftId) => rpc('mcp_message_send', { p_draft: draftId }),
+
+    // Private coach notes (20270202000000_coach_ai_private_notes.sql): only the token user's own notes about an
+    // athlete they actively coach (coach_ai flag + opt-out re-checked); never shared with the athlete from here.
+    listCoachNotes: ({ riderId }) => rpc('mcp_coach_notes_list', { p_rider: riderId }).then((r) => r || []),
+    saveCoachNote: ({ riderId, id, fields }) => rpc('mcp_coach_note_save', { p_rider: riderId, p_id: id, p_fields: fields }),
 
     // Effective-dated FTP / LT / weight entries valid on `date`, and the write (acting as the token user).
     thresholdsAt: ({ riderId, date }) => rpc('mcp_thresholds_at', { p_rider: riderId, p_date: date }),

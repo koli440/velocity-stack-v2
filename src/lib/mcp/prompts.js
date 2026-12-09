@@ -9,7 +9,7 @@ export const PROMPTS = Object.freeze({
     text: () => [
       'Run a weekly review of the athletes I coach on Velocity Stack.',
       '1. Call get_roster and list the athletes with warnings first.',
-      '2. For each athlete with a warning, call get_compliance for the last 14 days and list_morning_checks for the last 7 days, and look at the key sessions with get_activity.',
+      '2. For each athlete with a warning, call get_compliance for the last 14 days, list_morning_checks for the last 7 days and list_coach_notes (my private notes: goals, context), and look at the key sessions with get_activity.',
       '3. Summarise per athlete in two or three sentences: what went well, what worries you, and one concrete change for next week.',
       'Do not change any calendar or send any message until I confirm.',
     ].join('\n'),
@@ -23,7 +23,7 @@ export const PROMPTS = Object.freeze({
     ],
     text: ({ athlete, weeks }) => [
       `Plan the next ${clampWeeks(weeks)} week(s) of training for my athlete ${athlete || '(ask me which athlete)'} on Velocity Stack.`,
-      '1. Find the athlete id with get_athlete (coached_athletes), then read get_athlete with athlete_id, get_fitness, get_compliance for the last 4 weeks, list_races and list_notes (availability, sickness, travel).',
+      '1. Find the athlete id with get_athlete (coached_athletes), then read get_athlete with athlete_id, get_fitness, get_compliance for the last 4 weeks, list_races, list_notes (availability, sickness, travel) and list_coach_notes (my private notes on goals and context).',
       '2. Propose the block as a table: day, workout title, interval structure in the Velocity Stack interval DSL and the estimated load, with the weekly load next to the current fitness.',
       '3. Only after I approve, create the workouts with create_planned_workout (athlete_id) and leave a short note with create_note if useful.',
     ].join('\n'),
@@ -34,7 +34,7 @@ export const PROMPTS = Object.freeze({
     arguments: [{ name: 'athlete', description: 'Athlete name or id', required: true }],
     text: ({ athlete }) => [
       `Review the latest key session of my athlete ${athlete || '(ask me which athlete)'} on Velocity Stack.`,
-      '1. Use list_activities (athlete_id, last 10 days) to find the latest hard session, then get_activity for it, including the linked planned workout.',
+      '1. Use list_activities (athlete_id, last 10 days) to find the latest hard session, then get_activity for it, including the linked planned workout. Check list_coach_notes for the athlete\'s goals and context.',
       '2. Run a fitting analysis template with list_templates / run_template if it helps to find the intervals.',
       '3. Compare planned and done (power, duration, heart rate) and draft feedback for the athlete with draft_athlete_message. Show me the draft; send it only after I confirm.',
     ].join('\n'),
