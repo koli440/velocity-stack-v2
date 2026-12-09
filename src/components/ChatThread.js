@@ -12,6 +12,7 @@ import { acceptCoaching, declineCoaching, fetchApplicationLinks } from '../lib/c
 import { athletePath, contextualHref, COACH_HOME_PATH } from '../lib/coachContext'
 import PageBreadcrumb from './PageBreadcrumb'
 import Icon from './Icon'
+import AutoTextarea from './AutoTextarea'
 import { ErrorNote, StatusNote, adminBtn, adminCard, adminInput } from './admin/AdminUi'
 
 // Conversation UI shared by /chat/<id> and, in athlete context, /coach/<riderId>/chat (riderId keeps the athlete menu,
@@ -175,8 +176,8 @@ export default function ChatThread({ id, riderId = null, athleteName = null }) {
           <div className="flex items-end gap-2">
             <button type="button" onClick={togglePicker} aria-expanded={!!picker} aria-controls="chat-reference-picker" aria-describedby="chat-reference-hint" title="Reference an activity or mention a workout"
               className={`${adminBtn.secondary} shrink-0 !px-3`}><Icon name="plus" /><span className="sr-only">Reference an activity or mention a workout</span></button>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} rows={2} placeholder="Write a message" aria-label="Message"
-              className={`${adminInput} !py-2 resize-none`} />
+            <AutoTextarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} rows={2} maxVh={45} placeholder="Write a message" aria-label="Message"
+              className={`${adminInput} !py-2 min-w-0 flex-1`} />
             <button disabled={busy || (!body.trim() && !ref)} className={`${adminBtn.primary} shrink-0`}>Send</button>
           </div>
           <p id="chat-reference-hint" className="text-xs text-slate-600 dark:text-slate-300">Use + to reference one of the athlete's recent activities or mention a planned workout. It only adds a link card to your message — it does not link the activity to a workout or mark anything completed. Coaches see the athlete's activity in athlete context.</p>
