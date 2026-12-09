@@ -249,6 +249,18 @@ export const THRESHOLD_TEST_TEMPLATES = [
   },
 ]
 
+// Critical Power test (docs/critical-power.md): 3 min and 12 min all-out with 30 min easy between. The CP / W′
+// estimate (src/lib/criticalPower.js) reads the best 3 min and 12 min of a ride completed from this template.
+export const CP_TEST_TEMPLATES = [
+  {
+    slug: 'sys_test_cp_3_12',
+    name: 'CP test 3 + 12 min',
+    description: 'Critical Power test: 20 min warm-up, 3 min all-out, 30 min easy, 12 min all-out, cool-down. Gives CP and W′ (high confidence for 6 weeks).',
+    category: 'road',
+    dsl: '1x\nwarmup 20min\ncooldown 10min\nwork 3min ±0% @ best\nrecovery 30min ±50% @ <60%FTP\nwork 12min ±0% @ best\nmetrics avg_power, avg_hr, pacing',
+  },
+]
+
 export function buildLtManifest(dsl) {
   const parsed = parseIntervalDsl(dsl)
   if (parsed.errors.length) throw new Error(`Invalid DSL: ${JSON.stringify(parsed.errors)}`)
@@ -281,7 +293,7 @@ export const LEGACY_SEEDED_MANIFESTS = {
   tpl_road_z2_decoupling: { pattern: 'sustained_tt', min_duration_sec: 1200, metrics: ['pw_hr_decoupling_pct', 'avg_power', 'avg_heartrate'] },
 }
 
-export const ALL_SYSTEM_TEMPLATES = [...SYSTEM_TEMPLATES, ...LT_SYSTEM_TEMPLATES, ...WKG_SYSTEM_TEMPLATES, ...ZONE_SYSTEM_TEMPLATES, ...THRESHOLD_TEST_TEMPLATES]
+export const ALL_SYSTEM_TEMPLATES = [...SYSTEM_TEMPLATES, ...LT_SYSTEM_TEMPLATES, ...WKG_SYSTEM_TEMPLATES, ...ZONE_SYSTEM_TEMPLATES, ...THRESHOLD_TEST_TEMPLATES, ...CP_TEST_TEMPLATES]
 
 /** One `analysis_templates` VALUES row, formatted exactly as in the seed migrations. */
 export function systemTemplateRowSql(t, manifest) {

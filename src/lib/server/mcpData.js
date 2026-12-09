@@ -23,6 +23,8 @@ import { ToolError } from '../mcp/tools.js'
 import { fetchGymDetail } from '../gymDetail.js'
 import { gymDetailView, gymSummaryLines, plannedGymView } from '../mcp/gym.js'
 import { computeAndStoreGymLoad } from './gymLoadStore.js'
+import { computeCp, recordCp } from './criticalPowerData.js'
+import { cpSummary } from '../criticalPower.js'
 
 const GYM_SET_COLUMNS = 'activity_id, exercise_id, position, set_type, duration_s, reps, weight_kg, kind, rest_s, rpe, rir, tempo, side, load_mode'
 const GYM_PAGE = 1000
@@ -58,6 +60,13 @@ export function createMcpData({ service, tokenHash, userId }) {
         fetchZoneHistory(service, owner),
         service.from('calendar_races').select('race_date, name, discipline, priority, location').eq('rider_id', owner).gte('race_date', today).order('race_date', { ascending: true }).limit(10),
       ])
+      let cp = null
+      try {
+        cp = await computeCp(service, owner)
+        await recordCp(service, owner, cp)
+      } catch (err) {
+        console.warn('mcp cp estimate failed:', err?.message)
+      }
       const ftpW = ftpAt(ftp.history, today) ?? (Number(profile.data?.ftp_w) > 0 ? Number(profile.data.ftp_w) : null)
       const weightKg = weightAt(weight.history, today)
       const thresholds = ltFromHistoryEntry(resolveLtAt(lt.history, today))
@@ -69,8 +78,15 @@ export function createMcpData({ service, tokenHash, userId }) {
         w_per_kg: ftpW && weightKg ? Math.round((ftpW / weightKg) * 100) / 100 : null,
         lactate_thresholds: thresholds ? { lt1_power_w: thresholds.lt1Power, lt1_hr_bpm: thresholds.lt1Hr, lt2_power_w: thresholds.lt2Power, lt2_hr_bpm: thresholds.lt2Hr } : null,
         power_zones: z ? { estimated: z.estimated, zones: zoneRanges(z).map((r) => ({ zone: r.zone, name: r.name, min_w: r.minW, max_w: r.maxW })) } : null,
+        ...cpSummary(cp),
         upcoming_races: (races.data || []).map((r) => ({ date: r.race_date, name: r.name, discipline: r.discipline, priority: r.priority, location: r.location || null })),
       }
+    },
+
+    /** The CP / W′ estimate with its points and fit; nothing is stored. */
+    async estimateCp({ riderId = null, days }) {
+      const owner = await riderFor(riderId, 'activities:read')
+      return computeCp(service, owner, { days })
     },
 
     listPlanned: ({ riderId, from, to }) => rpc('mcp_planned_list', { p_rider: riderId, p_from: from, p_to: to }).then((r) => r || []),

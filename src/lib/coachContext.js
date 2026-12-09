@@ -180,6 +180,7 @@ const TABLE_LABELS = Object.freeze({
   weight_history: 'weight',
   lactate_threshold_history: 'lactate thresholds',
   power_zone_history: 'training zones',
+  cp_history: 'Critical Power',
   profiles: 'training defaults',
 })
 const ACTION_VERBS = Object.freeze({ INSERT: 'added', UPDATE: 'updated', DELETE: 'removed' })

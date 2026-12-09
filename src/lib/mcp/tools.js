@@ -15,6 +15,7 @@ import { validateWeightEntry, WEIGHT_MIN_KG, WEIGHT_MAX_KG } from '../weightHist
 import { validateLtEntry } from '../lactateThresholds.js'
 import { textResult } from './protocol.js'
 import { gymSessionArg, plannedGymArg, plannedGymView, isGymInputError } from './gym.js'
+import { CP_DEFAULT_DAYS, CP_MAX_DAYS } from '../criticalPower.js'
 import { complianceReport, rosterWarnings, addDays, ROSTER_LIMITS, MAX_COMPLIANCE_DAYS } from './coachRoster.js'
 
 export class ToolError extends Error {}
@@ -332,6 +333,28 @@ export function morningFields(args, { create = false, today = null } = {}) {
   return out
 }
 
+/** estimate_cp output: the estimate without the internal power-source keys. */
+export function cpToolView(r) {
+  if (!r) return null
+  return {
+    cp_w: r.cp_w ?? null,
+    w_prime_j: r.w_prime_j ?? null,
+    confidence: r.confidence,
+    source: r.source ?? null,
+    warnings: (r.warnings || []).map((w) => w.message),
+    reasons: r.reasons || [],
+    recommendation: r.recommend_test ? r.recommendation : null,
+    days: r.days,
+    ftp_w: r.ftp_w ?? null,
+    r2: r.r2 ?? null,
+    points: (r.points || []).map((p) => ({ duration_s: p.duration_s, power_w: p.power_w, activity_id: p.activity_id, activity_date: p.activity_date })),
+    fit: r.fit,
+    test: r.test || null,
+    manual: r.manual || null,
+    automatic: r.automatic || null,
+  }
+}
+
 // ---- Tool definitions --------------------------------------------------------------------------
 
 const athleteIdProp = { type: 'string', description: 'Coaches only: the athlete whose calendar to use (see get_athlete -> coached_athletes). Omit for your own calendar.' }
@@ -399,7 +422,7 @@ export const TOOLS = {
   get_athlete: {
     scope: 'profile:read',
     title: 'Get athlete profile',
-    description: 'The athlete\'s current FTP, weight, W/kg, lactate thresholds, power zones (watts), upcoming races (goals) and, for coaches, the athletes they coach (ai_access = false: the athlete turned off AI access for their coach). Coaches pass athlete_id for an athlete\'s profile.',
+    description: 'The athlete\'s current FTP, weight, W/kg, lactate thresholds, Critical Power and W′ (cp_w, w_prime_j, cp_confidence high/medium/low/insufficient, cp_warnings, cp_source fit/test/manual/ftp_fallback; details in estimate_cp), power zones (watts), upcoming races (goals) and, for coaches, the athletes they coach (ai_access = false: the athlete turned off AI access for their coach). Coaches pass athlete_id for an athlete\'s profile.',
     inputSchema: { type: 'object', properties: { athlete_id: athleteReadProp }, additionalProperties: false },
     annotations: RO,
     async run(args, { data, caps }) {
@@ -661,6 +684,27 @@ export const TOOLS = {
       onlyKeys(args, ['days', 'athlete_id'])
       const riderId = athleteArg(args)
       return data.getFitness({ riderId, days: intArg(args.days, 'days', { min: 7, max: MAX_FITNESS_DAYS, fallback: 42 }) })
+    },
+  },
+
+  estimate_cp: {
+    scope: 'activities:read',
+    title: 'Estimate Critical Power and W′',
+    description: 'Critical Power (CP, W) and W′ (J) from the athlete\'s best 2-20 min efforts of the last `days` days (2-parameter work-time model W = CP·t + W′, '
+      + 'with P = W′/t + CP for comparison): the points used (duration, watts, activity id and date), the fit, R², confidence (high / medium / low / insufficient), '
+      + 'readable warnings, the source (fit, test = "CP test 3 + 12 min" in the last 6 weeks, manual, ftp_fallback = FTP x 1.02 without W′) and a test recommendation '
+      + 'when confidence is low. Never invents W′. Read-only: nothing is stored. Coaches pass athlete_id.',
+    inputSchema: {
+      type: 'object',
+      properties: { days: { type: 'integer', minimum: 14, maximum: CP_MAX_DAYS, default: CP_DEFAULT_DAYS }, athlete_id: athleteReadProp },
+      additionalProperties: false,
+    },
+    annotations: RO,
+    async run(args, { data }) {
+      onlyKeys(args, ['days', 'athlete_id'])
+      const riderId = athleteArg(args)
+      const r = await data.estimateCp({ riderId, days: intArg(args.days, 'days', { min: 14, max: CP_MAX_DAYS, fallback: CP_DEFAULT_DAYS }) })
+      return cpToolView(r)
     },
   },
 
