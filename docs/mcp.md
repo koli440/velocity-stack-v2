@@ -97,7 +97,7 @@ client's version is echoed when supported). Methods: `initialize`, `ping`, `tool
 | `profile:read` | Read your FTP, weight and units | `get_athlete` |
 | `plans:read` | Read the planned workouts, races, notes and morning checks in your calendar (and your training plan) | `list_planned_workouts`, `get_macro_plan`, `list_races`, `list_notes`, `list_morning_checks` |
 | `plans:write` | Plan, edit, move, skip and delete workouts, add, edit and delete races and notes, log your morning checks and gym sets, and update your FTP, thresholds and weight | `create_planned_workout`, `update_planned_workout`, `move_planned_workout`, `skip_planned_workout`, `delete_planned_workout`, `create_race`, `update_race`, `delete_race`, `create_note`, `update_note`, `delete_note`, `create_morning_check`, `update_morning_check`, `update_athlete_thresholds`, `update_gym_session` |
-| `activities:read` | Read your activities, fitness and analysis results, and run your analysis templates on them | `list_activities`, `get_activity`, `list_templates`, `run_template`, `get_fitness` |
+| `activities:read` | Read your activities, fitness and analysis results, and run your analysis templates on them | `list_activities`, `get_activity`, `list_templates`, `run_template`, `get_fitness`, `estimate_cp` |
 
 Races and notes are part of the calendar, so they use the calendar scopes `plans:read` / `plans:write` instead of
 new scopes: existing connections keep working without re-registering the app or reconnecting (only the consent
@@ -189,6 +189,10 @@ short messages (never internals).
   if the rider ran it, and returned.
 - `get_fitness(days = 42)` - fitness (CTL), fatigue (ATL), form (TSB), ramp per week and the daily series, computed
   with `dailyLoads` / `fitnessSummary` like the Fitness page (honours "include gym in fitness").
+- `estimate_cp(days = 90, athlete_id?)` - Critical Power / W′ estimate (docs/critical-power.md): points, fit, R²,
+  confidence, warnings, source and a test recommendation. Read only (nothing stored). `get_athlete` also returns
+  `cp_w`, `w_prime_j`, `cp_confidence`, `cp_warnings`, `cp_source` (and records the 90 day estimate in `cp_history`
+  when it changed, like opening the Physiology page).
 - `get_macro_plan(athlete_id?)` - listed only when the token user has the `macro_planner` flag or a published plan
   from their coach. Own account: `my_macro_plan()` (published plan of the active coach); coach: `macro_plan_get`.
   Read only.
@@ -198,7 +202,7 @@ the database by `is_coach_of`; workouts are stamped `set_by_coach` as in the app
 
 **AI coach tools (`20270199000000_coach_ai.sql`).** With the `coach_ai` flag (default off; global switch + allow-list at
 `/admin/coach-ai`, same mechanism as `macro_planner`) a coach also EVALUATES an athlete: `get_athlete`, `list_activities`,
-`get_activity`, `list_templates`, `run_template` and `get_fitness` accept `athlete_id`. `mcpData` resolves the rider through
+`get_activity`, `list_templates`, `run_template`, `get_fitness` and `estimate_cp` accept `athlete_id`. `mcpData` resolves the rider through
 `mcp_resolve_coach_ai_rider` (= `mcp_resolve_rider` + the flag) and then filters every read by that rider id explicitly.
 `get_activity` returns no GPS for anyone. `run_template` on an athlete's activity allows only the coach's own and system
 templates (`coachRunnableTemplates`) and goes through `mcp_coach_template_run_inputs` / `mcp_coach_save_template_run`

@@ -78,3 +78,5 @@ Macro planner races from the calendar: `node harness.mjs <repo>/supabase/migrati
 MCP races / notes wrappers: `MIG=<repo>/supabase/migrations/20270191000000_mcp_races_notes.sql node harness.mjs <repo>/supabase/migrations ./mcp-races-notes-adversarial.mjs`
 Admin MCP stats: `MIG=<repo>/supabase/migrations/20270193000000_admin_mcp_stats.sql node harness.mjs <repo>/supabase/migrations ./admin-mcp-stats-adversarial.mjs`
 Morning checks + MCP morning-check / threshold wrappers: `MIG=<repo>/supabase/migrations/20270194000000_morning_checks.sql node harness.mjs <repo>/supabase/migrations ./morning-checks-adversarial.mjs`
+
+Critical Power history (cp_history: manual rows only for clients, automatic rows service-only): `MIG=<repo>/supabase/migrations/20270203000000_critical_power.sql node harness.mjs <repo>/supabase/migrations ./critical-power-adversarial.mjs`

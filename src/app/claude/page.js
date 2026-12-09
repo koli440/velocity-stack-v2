@@ -54,6 +54,7 @@ const TOOLS = [
   ['list_templates', 'Analysis templates you can run.'],
   ['run_template', 'Runs a template on one of your activities.'],
   ['get_fitness', 'Fitness, fatigue and form with the daily trend.'],
+  ['estimate_cp', 'Critical Power and W′ from your best 2-20 min efforts, with confidence, warnings and the efforts used. Nothing is stored.'],
   ['get_compliance', 'Planned vs completed workouts and load between two dates, per week.'],
   ['get_roster', 'For coaches with AI coach tools: one line per athlete with form, compliance, readiness, next A race and warnings.'],
   ['draft_athlete_message', 'For coaches with AI coach tools: drafts a chat message to an athlete. Nothing is sent.'],

@@ -15,10 +15,11 @@ export const INSTRUCTIONS = [
   'estimated_load of a planned workout is the same "~TL" estimate the calendar shows.',
   'Races (goals; priority A = main goal) are managed with list_races / create_race / update_race / delete_race,',
   'day notes (sickness, travel, availability) with list_notes / create_note / update_note / delete_note.',
-  'Evaluate training with list_activities, get_activity, run_template and get_fitness (fitness = CTL, fatigue = ATL, form = TSB).',
+  'Evaluate training with list_activities, get_activity, run_template and get_fitness (fitness = CTL, fatigue = ATL, form = TSB); '
+    + 'estimate_cp gives Critical Power and W′ with a confidence level (suggest the "CP test 3 + 12 min" template when it is low or insufficient).',
   'Coaches can pass athlete_id (see get_athlete -> coached_athletes) to plan in an athlete\'s calendar and, when',
   'get_athlete shows ai_coach_tools = true, to evaluate the athlete with get_athlete, list_activities, get_activity,',
-  'list_templates, run_template, get_fitness and get_compliance (planned vs done); get_roster gives a coach one line per',
+  'list_templates, run_template, get_fitness, estimate_cp and get_compliance (planned vs done); get_roster gives a coach one line per',
   'athlete with warnings, the place to start a weekly review.',
   'Coaches message an athlete in two steps: draft_athlete_message, show the draft to the coach, and send_athlete_message',
   'only after the coach confirms. Prompts: coach_weekly_review, coach_plan_block, coach_review_activity.',

@@ -1,6 +1,8 @@
 'use client'
 
 import FtpHistoryPanel from '../../../../components/FtpHistoryPanel'
+import CriticalPowerPanel from '../../../../components/CriticalPowerPanel'
+import { athletePath } from '../../../../lib/coachContext'
 import WeightHistoryPanel from '../../../../components/WeightHistoryPanel'
 import LactateThresholdPanel from '../../../../components/LactateThresholdPanel'
 import PowerZonesPanel from '../../../../components/PowerZonesPanel'
@@ -26,6 +28,7 @@ export default function AthletePhysiologyPage() {
       <FtpHistoryPanel userId={riderId} />
       <WeightHistoryPanel userId={riderId} />
       <LactateThresholdPanel userId={riderId} />
+      <CriticalPowerPanel userId={riderId} activityHref={(id) => athletePath(riderId, `/activities/${id}`)} />
       <PowerZonesPanel userId={riderId} />
       <CoachEditsList riderId={riderId} />
     </div>
