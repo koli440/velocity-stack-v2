@@ -60,11 +60,11 @@ test('fetchRidersPage requests limit+1 and reports hasMore', async () => {
       return { data: [{ id: 1 }, { id: 2 }, { id: 3 }], error: null }
     },
   }
-  const res = await fetchRidersPage(client, { term: 'a', botsOnly: true, offset: 4, limit: 2 })
+  const res = await fetchRidersPage(client, { term: 'a', offset: 4, limit: 2 })
   assert.equal(args.name, 'search_riders')
   assert.deepEqual(
     { t: args.p_term, b: args.p_bots_only, l: args.p_limit, o: args.p_offset },
-    { t: '', b: true, l: 3, o: 4 }
+    { t: '', b: false, l: 3, o: 4 }
   )
   assert.equal(res.riders.length, 2)
   assert.equal(res.hasMore, true)

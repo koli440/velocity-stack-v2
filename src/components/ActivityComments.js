@@ -30,7 +30,6 @@ import {
   subscribeActivityComments,
 } from '../lib/activityComments'
 import Avatar from './Avatar'
-import BotBadge from './BotBadge'
 import useContextHref from './useContextHref'
 
 const COUNTER_WARN_AT = 1800
@@ -459,7 +458,6 @@ export default function ActivityComments({ activityId }) {
                     ) : (
                       <span className="font-black">{name}</span>
                     )}
-                    {author?.is_bot && <BotBadge />}
                     {isCoach && (
                       <span
                         data-testid="comment-coach-badge"

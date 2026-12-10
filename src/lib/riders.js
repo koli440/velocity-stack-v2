@@ -57,11 +57,11 @@ export function mergeRiderPages(existing, next) {
  */
 export async function fetchRidersPage(
   client,
-  { term = '', botsOnly = false, offset = 0, limit = RIDERS_PAGE_SIZE } = {}
+  { term = '', offset = 0, limit = RIDERS_PAGE_SIZE } = {}
 ) {
   const { data, error } = await client.rpc('search_riders', {
     p_term: normalizeRiderTerm(term),
-    p_bots_only: !!botsOnly,
+    p_bots_only: false,
     p_limit: limit + 1,
     p_offset: offset,
   })

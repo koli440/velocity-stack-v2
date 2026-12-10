@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { riderName, formatJoined, formatLastRideShort } from '../lib/riders'
-import BotBadge from './BotBadge'
 import Avatar from './Avatar'
 import RiderFollowButton from './RiderFollowButton'
 import RiderBanner from './RiderBanner'
@@ -42,7 +41,6 @@ export default function NewRiderCard({ rider, userId, onStatusChange, now }) {
             <Link href={href} className="text-base font-black text-slate-900 dark:text-white hover:text-orange-500 truncate">
               {name}
             </Link>
-            {rider.is_bot && <BotBadge />}
           </div>
           <p className="text-xs text-slate-500 truncate">{rider.home_track_name || 'No home track yet'}</p>
         </div>

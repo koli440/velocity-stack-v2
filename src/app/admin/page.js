@@ -190,7 +190,7 @@ export default function AdminDashboardPage() {
           </button>
         </div>
       </div>
-      <p className={`text-sm ${muted}`}>Aggregates only: no names, e-mails or other personal data are shown here. Bots are excluded from users and rides.{d ? ` Updated ${formatDateTime(d.generated_at)}.` : ''}</p>
+      <p className={`text-sm ${muted}`}>Aggregates only: no names, e-mails or other personal data are shown here.{d ? ` Updated ${formatDateTime(d.generated_at)}.` : ''}</p>
       {state.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{state.error}</p>}
 
       {d && (

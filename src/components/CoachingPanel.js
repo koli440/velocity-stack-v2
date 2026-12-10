@@ -7,7 +7,6 @@ import Avatar from './Avatar'
 import ChatLink from './ChatLink'
 import MessageButton from './MessageButton'
 import EndCoachingDialog from './EndCoachingDialog'
-import BotBadge from './BotBadge'
 import { authorName } from '../lib/social'
 import { fetchPaymentDue, fetchPaymentOverview, startCheckout } from '../lib/coachBilling'
 import { subscriptionsByCounterparty } from '../lib/paymentStatus'
@@ -37,7 +36,6 @@ function Person({ id, profiles, children }) {
       <Link href={`/riders/${id}`} className="text-xs font-bold text-slate-900 dark:text-white truncate hover:text-orange-500">
         {authorName(p)}
       </Link>
-      {p?.is_bot && <BotBadge />}
       {children}
     </div>
   )
