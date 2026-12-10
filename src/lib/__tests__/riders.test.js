@@ -9,6 +9,10 @@ import {
   fetchRidersPage,
   fetchRiderProfile,
   riderName,
+  fetchNewestRiders,
+  formatJoined,
+  formatLastRideShort,
+  NEWEST_RIDERS_COUNT,
 } from '../riders.js'
 
 test('normalizeRiderTerm enforces the minimum length and trims', () => {
@@ -73,4 +77,36 @@ test('fetchRidersPage and fetchRiderProfile surface errors / empty rows', async 
   assert.equal((await fetchRiderProfile(none, 'x')).rider, null)
   const one = { rpc: async () => ({ data: [{ id: 'x' }], error: null }) }
   assert.equal((await fetchRiderProfile(one, 'x')).rider.id, 'x')
+})
+
+test('fetchNewestRiders calls newest_riders with the grid size', async () => {
+  let args
+  const client = { rpc: async (name, a) => { args = { name, ...a }; return { data: [{ id: 1 }], error: null } } }
+  const res = await fetchNewestRiders(client)
+  assert.deepEqual(args, { name: 'newest_riders', p_limit: NEWEST_RIDERS_COUNT })
+  assert.equal(NEWEST_RIDERS_COUNT, 6)
+  assert.deepEqual(res, { riders: [{ id: 1 }], error: null })
+  const bad = await fetchNewestRiders({ rpc: async () => ({ data: null, error: { message: 'x' } }) })
+  assert.deepEqual(bad.riders, [])
+  assert.ok(bad.error)
+})
+
+test('formatJoined', () => {
+  const now = new Date('2026-12-10T08:00:00Z')
+  assert.equal(formatJoined('2026-12-10T01:00:00Z', now), 'Joined today')
+  assert.equal(formatJoined('2026-12-09T23:00:00Z', now), 'Joined yesterday')
+  assert.equal(formatJoined('2026-12-05T10:00:00Z', now), 'Joined 5 days ago')
+  assert.equal(formatJoined('2026-11-12T10:00:00Z', now), 'Joined 4 weeks ago')
+  assert.equal(formatJoined('2026-03-02T10:00:00Z', now), 'Joined Mar 2026')
+  assert.equal(formatJoined(null, now), 'New rider')
+  assert.equal(formatJoined('nope', now), 'New rider')
+})
+
+test('formatLastRideShort', () => {
+  const now = new Date('2026-12-10T08:00:00Z')
+  assert.equal(formatLastRideShort('2026-12-10', now), 'Today')
+  assert.equal(formatLastRideShort('2026-12-09', now), '1 d')
+  assert.equal(formatLastRideShort('2026-09-01', now), '3 mo')
+  assert.equal(formatLastRideShort('2023-12-01', now), '3 y')
+  assert.equal(formatLastRideShort(null, now), '—')
 })

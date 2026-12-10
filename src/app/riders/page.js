@@ -23,11 +23,11 @@ function RidersContent() {
   }, [])
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4">
+    <div className={`${tab === 'find' ? 'max-w-5xl' : 'max-w-2xl'} mx-auto space-y-4`}>
       <PageBreadcrumb items={[{ label: 'Riders', href: '/riders' }, { label: title }]} />
       <div>
         <h1 className="text-xl font-black text-slate-900 dark:text-white">{title}</h1>
-        <p className="text-xs text-slate-500">Find riders (and bots) and manage who you follow.</p>
+        <p className="text-xs text-slate-500">Meet the newest riders, search for someone you know and manage who you follow.</p>
       </div>
       {!userId ? (
         <p className="text-xs text-slate-400">Loading…</p>
