@@ -39,7 +39,7 @@ export default function NewRiderCard({ rider, userId, onStatusChange, now }) {
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-3.5 px-4 pb-4">
-        <Link href={href} className="-mt-8 self-start rounded-full" tabIndex={-1} aria-hidden="true">
+        <Link href={href} className="relative z-10 -mt-8 self-start rounded-full" tabIndex={-1} aria-hidden="true">
           <Avatar
             url={rider.avatar_url}
             name={name}
