@@ -9,6 +9,7 @@ import { SHARED_FEED_COLUMNS } from '../../../lib/activityPagination'
 import BotBadge from '../../../components/BotBadge'
 import Avatar from '../../../components/Avatar'
 import RiderFollowButton from '../../../components/RiderFollowButton'
+import RiderBanner from '../../../components/RiderBanner'
 import ActivityFeed from '../../../components/ActivityFeed'
 import CoachingButtons from '../../../components/CoachingButtons'
 
@@ -67,23 +68,37 @@ export default function RiderProfilePage() {
         <p className="text-sm text-slate-500">Rider not found.</p>
       ) : (
         <>
-          <div className="glass-card flex items-center gap-4 p-4 rounded-2xl border bg-white dark:bg-surface-darkCard border-slate-200 dark:border-surface-darkBorder">
-            <Avatar url={rider.avatar_url} name={riderName(rider)} size="w-14 h-14" textSize="text-xl" />
-            <div className="flex-1 min-w-0 space-y-1">
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-black text-slate-900 dark:text-white truncate">{riderName(rider)}</h1>
-                {rider.is_bot && <BotBadge />}
-              </div>
-              <p className="text-xs text-slate-500">
-                <strong>{rider.follower_count}</strong> followers · <strong>{rider.following_count}</strong> following ·{' '}
-                {formatRideCount(rider.ride_count)}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {rider.home_track_name ? `${rider.home_track_name} · ` : ''}
-                {formatLastActive(rider.last_activity_date)}
-              </p>
+          <div className="glass-card overflow-hidden rounded-2xl border bg-white dark:bg-surface-darkCard border-slate-200 dark:border-surface-darkBorder">
+            <div className="relative h-28 sm:h-36 bg-slate-950 overflow-hidden">
+              <RiderBanner riderId={rider.id} banner={rider.banner} bannerUrl={rider.banner_url} />
             </div>
-            <RiderFollowButton userId={userId} rider={rider} status={rider.follow_status} onStatusChange={changeStatus} />
+            <div className="flex flex-wrap items-end gap-4 px-4 pb-4">
+              <Avatar
+                url={rider.avatar_url}
+                name={riderName(rider)}
+                size="w-20 h-20"
+                textSize="text-2xl"
+                className="relative z-10 -mt-10 ring-4 ring-white dark:ring-surface-darkCard"
+              />
+              <div className="flex-1 min-w-0 space-y-1 pt-3">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-black text-slate-900 dark:text-white truncate">{riderName(rider)}</h1>
+                  {rider.is_bot && <BotBadge />}
+                </div>
+                <p className="text-xs text-slate-500">
+                  <strong>{rider.follower_count}</strong> followers · <strong>{rider.following_count}</strong> following ·{' '}
+                  {formatRideCount(rider.ride_count)}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {rider.home_track_name ? `${rider.home_track_name} · ` : ''}
+                  {formatLastActive(rider.last_activity_date)}
+                </p>
+              </div>
+              <RiderFollowButton userId={userId} rider={rider} status={rider.follow_status} onStatusChange={changeStatus} />
+              {rider.follow_status === 'self' && (
+                <Link href="/settings#banner" className="text-xs font-bold text-slate-500 hover:text-orange-500">Change banner</Link>
+              )}
+            </div>
           </div>
           <CoachingButtons userId={userId} rider={rider} />
           <ActivityFeed

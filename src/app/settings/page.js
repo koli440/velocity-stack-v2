@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { supabase } from '../../lib/supabase'
 import { signInMethods } from '../../lib/oauthProfile'
 import Avatar from '../../components/Avatar'
+import BannerPicker from '../../components/BannerPicker'
 import SettingsShell, { SaveBar, settingsCard, settingsInput, settingsLabel } from '../../components/SettingsShell'
 import useSettingsProfile from '../../components/useSettingsProfile'
 import { formFromRow, legacySettingsRedirect } from '../../lib/settingsProfile'
@@ -110,6 +111,8 @@ export default function SettingsProfilePage() {
               {avatarError && <p className="text-[11px] text-rose-500">{avatarError}</p>}
             </div>
           </div>
+
+          {user && <BannerPicker userId={user.id} banner={row?.banner} bannerUrl={row?.banner_url} />}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
