@@ -20,13 +20,24 @@ export default function BannerPicker({ userId, banner: initialBanner, bannerUrl:
   const [bannerUrl, setBannerUrl] = useState(initialUrl || null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [open, setOpen] = useState(false)
+
+  // /settings#banner (the "Change banner" link on the own profile page) opens the picker.
+  useEffect(() => {
+    if (window.location.hash === '#banner') setOpen(true)
+  }, [])
 
   useEffect(() => setBanner(initialBanner || null), [initialBanner])
   useEffect(() => setBannerUrl(initialUrl || null), [initialUrl])
 
   const ownImage = !!bannerUrl && isOwnBannerUrl(bannerUrl, userId)
   const auto = resolveBanner(userId, null)
-  const autoLabel = `${BANNER_STYLES.find((st) => st.key === auto.style)?.label} ${auto.variant + 1}`
+  const labelOf = (r) => `${BANNER_STYLES.find((st) => st.key === r.style)?.label} ${r.variant + 1}`
+  const currentLabel = ownImage
+    ? 'Your own image'
+    : banner
+      ? labelOf(resolveBanner(userId, banner))
+      : `Automatic (${labelOf(auto)})`
 
   const run = async (fn) => {
     setBusy(true)
@@ -74,13 +85,28 @@ export default function BannerPicker({ userId, banner: initialBanner, bannerUrl:
 
   return (
     <div id="banner" className="space-y-3 scroll-mt-24">
-      <div>
-        <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Card banner</p>
-        <p className="text-[11px] text-slate-500">Shown on your rider card and profile page. Pick one, upload your own, or leave it on automatic.</p>
+      <div className="flex items-center gap-3">
+        <div className="relative h-12 w-32 sm:w-40 shrink-0 overflow-hidden rounded-lg bg-slate-950">
+          <RiderBanner riderId={userId} banner={banner} bannerUrl={ownImage ? bannerUrl : null} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Card banner</p>
+          <p className="text-[11px] text-slate-500 truncate">{currentLabel}</p>
+        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="banner-picker"
+          onClick={() => setOpen(!open)}
+          className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-orange-500"
+        >
+          {open ? 'Done' : 'Change banner'}
+        </button>
       </div>
-      <div className="relative h-24 sm:h-28 overflow-hidden rounded-xl bg-slate-950">
-        <RiderBanner riderId={userId} banner={banner} bannerUrl={ownImage ? bannerUrl : null} />
-      </div>
+      {error && <p className="text-[11px] text-rose-500">{error}</p>}
+      {open && (
+      <div id="banner-picker" className="space-y-3 rounded-xl border border-slate-200 dark:border-surface-darkBorder p-3">
+      <p className="text-[11px] text-slate-500">Shown on your rider card and profile page. Pick one, upload your own, or leave it on automatic. Changes save right away.</p>
       <div className="flex flex-wrap items-center gap-2">
         <label className={`px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 ${busy ? 'opacity-50' : 'cursor-pointer hover:text-orange-500'}`}>
           {busy ? 'Working…' : ownImage ? 'Replace own image' : 'Upload own image'}
@@ -104,7 +130,6 @@ export default function BannerPicker({ userId, banner: initialBanner, bannerUrl:
         </button>
       </div>
       <p className="text-[10px] text-slate-400">Own image: JPG, PNG or WebP, max 5 MB. A wide picture (about 3:1) works best.</p>
-      {error && <p className="text-[11px] text-rose-500">{error}</p>}
       <div className="space-y-2">
         {BANNER_STYLES.map((style) => (
           <div key={style.key}>
@@ -132,8 +157,7 @@ export default function BannerPicker({ userId, banner: initialBanner, bannerUrl:
           </div>
         ))}
       </div>
-      {!ownImage && !banner && (
-        <p className="text-[11px] text-slate-500">Automatic picks {autoLabel} for you.</p>
+      </div>
       )}
     </div>
   )
