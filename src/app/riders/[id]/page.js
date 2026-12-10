@@ -6,7 +6,6 @@ import { useParams } from 'next/navigation'
 import { supabase } from '../../../lib/supabase'
 import { fetchRiderProfile, riderName, formatLastActive, formatRideCount } from '../../../lib/riders'
 import { SHARED_FEED_COLUMNS } from '../../../lib/activityPagination'
-import BotBadge from '../../../components/BotBadge'
 import Avatar from '../../../components/Avatar'
 import RiderFollowButton from '../../../components/RiderFollowButton'
 import RiderBanner from '../../../components/RiderBanner'
@@ -31,7 +30,7 @@ export default function RiderProfilePage() {
       .order('activity_date', { ascending: false })
       .order('id', { ascending: false })
       .limit(20)
-    setActivities((data || []).map((a) => ({ ...a, author: { id, display_name: profile.display_name, is_bot: profile.is_bot, avatar_url: profile.avatar_url } })))
+    setActivities((data || []).map((a) => ({ ...a, author: { id, display_name: profile.display_name, avatar_url: profile.avatar_url } })))
   }
 
   useEffect(() => {
@@ -83,7 +82,6 @@ export default function RiderProfilePage() {
               <div className="flex-1 min-w-0 space-y-1 pt-3">
                 <div className="flex items-center gap-2">
                   <h1 className="text-lg font-black text-slate-900 dark:text-white truncate">{riderName(rider)}</h1>
-                  {rider.is_bot && <BotBadge />}
                 </div>
                 <p className="text-xs text-slate-500">
                   <strong>{rider.follower_count}</strong> followers · <strong>{rider.following_count}</strong> following ·{' '}

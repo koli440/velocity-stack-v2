@@ -40,7 +40,7 @@ export default function AdminCoachPlansPage() {
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <section className={`${adminCard} space-y-3`}>
         <h2 className="text-lg font-black text-slate-900 dark:text-white">Enforcement</h2>
-        <p className={`text-sm ${adminMuted}`}>Currently <strong>{s.enforced ? 'on' : 'off (soft limits only)'}</strong>. When on, only NEW athlete acceptances above a coach&apos;s limit are blocked; existing athletes, chat and exports are never locked. Founders and bot coaches are exempt from the Free limit.</p>
+        <p className={`text-sm ${adminMuted}`}>Currently <strong>{s.enforced ? 'on' : 'off (soft limits only)'}</strong>. When on, only NEW athlete acceptances above a coach&apos;s limit are blocked; existing athletes, chat and exports are never locked. Founders are exempt from the Free limit.</p>
         <button className={s.enforced ? adminBtn.danger : adminBtn.primary} onClick={() => run('admin_set_coach_plans', { p_enforced: !s.enforced, p_founding_cap: null })}>
           {s.enforced ? 'Turn enforcement off' : 'Turn enforcement on'}
         </button>

@@ -12,7 +12,6 @@ import { fetchCoachFitnessRows, summarizeAthletes, sortAthletes, FITNESS_SORTS }
 import { localDayKey } from '../../lib/fitnessForm'
 import { athletePath, formatLastActivity, weeklyVolume } from '../../lib/coachContext'
 import Avatar from '../../components/Avatar'
-import BotBadge from '../../components/BotBadge'
 import PaymentBadge from '../../components/PaymentBadge'
 import { fetchPaymentOverview } from '../../lib/coachBilling'
 import { subscriptionsByCounterparty } from '../../lib/paymentStatus'
@@ -144,7 +143,6 @@ export default function CoachDashboardPage() {
                     <span className="flex items-center gap-3 font-black text-base text-slate-900 dark:text-white">
                       <Avatar url={a.profile?.avatar_url} name={name} size="w-10 h-10" textSize="text-sm" />
                       <span className="min-w-0 break-words">{name}</span>
-                      {a.profile?.is_bot && <BotBadge />}
                       {a.unread > 0 && (
                         <span data-testid="coach-unread-comments" className="ml-auto shrink-0 px-2 py-0.5 rounded-full bg-orange-500 text-white text-xs font-black">
                           {a.unread} new {a.unread === 1 ? 'comment' : 'comments'}

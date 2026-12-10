@@ -1,6 +1,5 @@
 'use client'
 
-import BotBadge from './BotBadge'
 import { relativeDateTime, fullDateTime } from '../lib/dateFormat'
 import CalendarTile from './CalendarTile'
 import Avatar from './Avatar'
@@ -339,7 +338,6 @@ export default function ActivityFeed({
                     {rider && (
                       <div className="flex items-center gap-1.5 text-sm font-black text-slate-900 dark:text-white min-w-0">
                         <AuthorLink author={rider} className="truncate hover:text-orange-500 transition">{riderName}</AuthorLink>
-                        {rider.is_bot && <BotBadge />}
                       </div>
                     )}
                     <div title={fullDateTime(when)} className="text-[11px] font-medium text-slate-500 dark:text-slate-400">

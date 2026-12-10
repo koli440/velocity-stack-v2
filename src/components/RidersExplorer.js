@@ -14,17 +14,15 @@ import {
   formatLastActive,
   formatRideCount,
 } from '../lib/riders'
-import BotBadge from './BotBadge'
 import Avatar from './Avatar'
 import RiderFollowButton from './RiderFollowButton'
 import NewRiderCard from './NewRiderCard'
 
-// Shared hook: debounced search + "bots only" filter + offset pagination.
-// With `listAll: false` nothing is loaded until there is a search term or the bots filter
-// is on (the Find riders page shows the newest riders instead of a full list).
+// Shared hook: debounced search + offset pagination.
+// With `listAll: false` nothing is loaded until there is a search term
+// (the Find riders page shows the newest riders instead of a full list).
 export function useRiderDiscovery({ listAll = true } = {}) {
   const [term, setTerm] = useState('')
-  const [botsOnly, setBotsOnly] = useState(false)
   const [riders, setRiders] = useState([])
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -33,13 +31,13 @@ export function useRiderDiscovery({ listAll = true } = {}) {
   const loadingRef = useRef(false)
   const state = useRef({ riders: [], hasMore: false })
 
-  const load = useCallback(async (reset, currentTerm, currentBotsOnly) => {
+  const load = useCallback(async (reset, currentTerm) => {
     if (loadingRef.current && !reset) return
     const id = ++requestId.current
     loadingRef.current = true
     setLoading(true)
     const offset = reset ? 0 : state.current.riders.length
-    const res = await fetchRidersPage(supabase, { term: currentTerm, botsOnly: currentBotsOnly, offset })
+    const res = await fetchRidersPage(supabase, { term: currentTerm, offset })
     if (id !== requestId.current) return // a newer request superseded this one
     loadingRef.current = false
     setLoading(false)
@@ -54,7 +52,7 @@ export function useRiderDiscovery({ listAll = true } = {}) {
     setHasMore(res.hasMore)
   }, [])
 
-  const active = listAll || botsOnly || normalizeRiderTerm(term) !== ''
+  const active = listAll || normalizeRiderTerm(term) !== ''
 
   useEffect(() => {
     if (!active) {
@@ -67,13 +65,13 @@ export function useRiderDiscovery({ listAll = true } = {}) {
       setError(null)
       return undefined
     }
-    const handle = setTimeout(() => load(true, term, botsOnly), term ? RIDER_SEARCH_DEBOUNCE_MS : 0)
+    const handle = setTimeout(() => load(true, term), term ? RIDER_SEARCH_DEBOUNCE_MS : 0)
     return () => clearTimeout(handle)
-  }, [term, botsOnly, load, active])
+  }, [term, load, active])
 
   const loadMore = useCallback(() => {
-    if (state.current.hasMore) load(false, term, botsOnly)
-  }, [load, term, botsOnly])
+    if (state.current.hasMore) load(false, term)
+  }, [load, term])
 
   const setStatus = useCallback((riderId, status) => {
     const next = state.current.riders.map((r) => (r.id === riderId ? { ...r, follow_status: status } : r))
@@ -81,7 +79,7 @@ export function useRiderDiscovery({ listAll = true } = {}) {
     setRiders(next)
   }, [])
 
-  return { term, setTerm, botsOnly, setBotsOnly, riders, hasMore, loading, error, loadMore, setStatus, active }
+  return { term, setTerm, riders, hasMore, loading, error, loadMore, setStatus, active }
 }
 
 // The newest riders on the platform (hero cards on the Find riders page).
@@ -151,7 +149,6 @@ export function RiderCard({ rider, userId, onStatusChange }) {
           >
             {riderName(rider)}
           </Link>
-          {rider.is_bot && <BotBadge />}
         </div>
         <p className="text-[11px] text-slate-500 truncate">
           {rider.home_track_name ? `${rider.home_track_name} · ` : ''}
@@ -169,9 +166,9 @@ export function RiderCard({ rider, userId, onStatusChange }) {
 }
 
 // "Find riders" tab of the /riders page: the newest riders as hero cards, replaced by a
-// searchable, infinitely scrolling rider list while searching or filtering bots.
+// searchable, infinitely scrolling rider list while searching.
 export default function RidersExplorer({ userId, onFollowChanged }) {
-  const { term, setTerm, botsOnly, setBotsOnly, riders, hasMore, loading, error, loadMore, setStatus, active } =
+  const { term, setTerm, riders, hasMore, loading, error, loadMore, setStatus, active } =
     useRiderDiscovery({ listAll: false })
   const sentinel = useRef(null)
 
@@ -200,16 +197,6 @@ export default function RidersExplorer({ userId, onFollowChanged }) {
           aria-label="Search riders"
           className="flex-1 min-w-[12rem] px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
         />
-        <button
-          type="button"
-          aria-pressed={botsOnly}
-          onClick={() => setBotsOnly(!botsOnly)}
-          className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
-            botsOnly ? 'bg-orange-500 text-white border-orange-500' : 'border-slate-200 dark:border-slate-800 text-slate-500'
-          }`}
-        >
-          Bots
-        </button>
       </div>
       {!active ? (
         <NewestRiders userId={userId} onStatusChange={() => onFollowChanged?.()} />

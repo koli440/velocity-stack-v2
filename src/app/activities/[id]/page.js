@@ -6,7 +6,6 @@ import Portal from '../../../components/Portal'
 import { fullDateTime } from '../../../lib/dateFormat'
 import { fetchProfilesByIds, authorName } from '../../../lib/social'
 import Avatar from '../../../components/Avatar'
-import BotBadge from '../../../components/BotBadge'
 import CalendarTile from '../../../components/CalendarTile'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
@@ -488,7 +487,6 @@ function ActivityDetail() {
               {rider?.id && (
                 <>
                   <Link href={`/riders/${rider.id}`} className="font-black text-slate-700 dark:text-slate-200 hover:text-orange-500 transition">{riderName}</Link>
-                  {rider.is_bot && <BotBadge />}
                   <span aria-hidden="true">·</span>
                 </>
               )}
