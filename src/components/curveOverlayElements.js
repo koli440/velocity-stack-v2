@@ -6,7 +6,7 @@ const LINE_COLORS = { LT1: '#22c55e', LT2: '#f43f5e', FTP: '#a855f7' }
  * Zone bands and threshold lines (src/lib/curveOverlays.js) as Recharts children.
  * Returned as an array (not a component) so Recharts sees the ReferenceArea/ReferenceLine elements directly.
  * @param {{ bands: object[], lines: object[] }} overlay
- * @param {'x'|'y'} axis - the value axis: 'y' on the durational chart, 'x' on the sustained chart
+ * @param {'x'|'y'} axis - the value axis ('y' on both curve charts today)
  * @param {number} top - upper end for the open-ended top zone
  */
 export function curveOverlayElements(overlay, axis, top) {
