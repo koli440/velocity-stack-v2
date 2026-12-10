@@ -7,6 +7,8 @@ import {
   RIDERS_PAGE_SIZE,
   RIDER_SEARCH_DEBOUNCE_MS,
   fetchRidersPage,
+  fetchNewestRiders,
+  normalizeRiderTerm,
   mergeRiderPages,
   riderName,
   formatLastActive,
@@ -15,9 +17,12 @@ import {
 import BotBadge from './BotBadge'
 import Avatar from './Avatar'
 import RiderFollowButton from './RiderFollowButton'
+import NewRiderCard from './NewRiderCard'
 
 // Shared hook: debounced search + "bots only" filter + offset pagination.
-export function useRiderDiscovery() {
+// With `listAll: false` nothing is loaded until there is a search term or the bots filter
+// is on (the Find riders page shows the newest riders instead of a full list).
+export function useRiderDiscovery({ listAll = true } = {}) {
   const [term, setTerm] = useState('')
   const [botsOnly, setBotsOnly] = useState(false)
   const [riders, setRiders] = useState([])
@@ -49,10 +54,22 @@ export function useRiderDiscovery() {
     setHasMore(res.hasMore)
   }, [])
 
+  const active = listAll || botsOnly || normalizeRiderTerm(term) !== ''
+
   useEffect(() => {
+    if (!active) {
+      requestId.current += 1 // drop any in-flight search
+      loadingRef.current = false
+      state.current = { riders: [], hasMore: false }
+      setRiders([])
+      setHasMore(false)
+      setLoading(false)
+      setError(null)
+      return undefined
+    }
     const handle = setTimeout(() => load(true, term, botsOnly), term ? RIDER_SEARCH_DEBOUNCE_MS : 0)
     return () => clearTimeout(handle)
-  }, [term, botsOnly, load])
+  }, [term, botsOnly, load, active])
 
   const loadMore = useCallback(() => {
     if (state.current.hasMore) load(false, term, botsOnly)
@@ -64,7 +81,62 @@ export function useRiderDiscovery() {
     setRiders(next)
   }, [])
 
-  return { term, setTerm, botsOnly, setBotsOnly, riders, hasMore, loading, error, loadMore, setStatus }
+  return { term, setTerm, botsOnly, setBotsOnly, riders, hasMore, loading, error, loadMore, setStatus, active }
+}
+
+// The newest riders on the platform (hero cards on the Find riders page).
+function useNewestRiders() {
+  const [riders, setRiders] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchNewestRiders(supabase).then((res) => {
+      if (cancelled) return
+      setLoading(false)
+      if (res.error) setError('Could not load new riders')
+      else setRiders(res.riders)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const setStatus = useCallback((riderId, status) => {
+    setRiders((list) => list.map((r) => (r.id === riderId ? { ...r, follow_status: status } : r)))
+  }, [])
+
+  return { riders, loading, error, setStatus }
+}
+
+function NewestRiders({ userId, onStatusChange }) {
+  const { riders, loading, error, setStatus } = useNewestRiders()
+  const handle = (id, status) => {
+    setStatus(id, status)
+    onStatusChange?.(id, status)
+  }
+  return (
+    <section aria-labelledby="newest-riders-heading" className="space-y-3 pt-2">
+      <div>
+        <h2 id="newest-riders-heading" className="text-xs font-black uppercase tracking-widest text-slate-900 dark:text-white">
+          New on Velocity Stack
+        </h2>
+        <p className="text-xs text-slate-500">The riders who joined most recently. Say hello with a follow.</p>
+      </div>
+      {error && <p className="text-xs text-rose-500">{error}</p>}
+      {loading && <p className="text-xs text-slate-400">Loading…</p>}
+      {!loading && !error && riders.length === 0 && <p className="text-sm text-slate-500">No new riders yet.</p>}
+      {riders.length > 0 && (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {riders.map((r) => (
+            <NewRiderCard key={r.id} rider={r} userId={userId} onStatusChange={handle} />
+          ))}
+        </ul>
+      )}
+      <p className="text-center text-xs text-slate-500">Looking for someone specific? Search above.</p>
+    </section>
+  )
 }
 
 export function RiderCard({ rider, userId, onStatusChange }) {
@@ -96,11 +168,11 @@ export function RiderCard({ rider, userId, onStatusChange }) {
   )
 }
 
-// Searchable, infinitely scrolling rider list. Used by the "Find riders" tab of the
-// /riders page.
+// "Find riders" tab of the /riders page: the newest riders as hero cards, replaced by a
+// searchable, infinitely scrolling rider list while searching or filtering bots.
 export default function RidersExplorer({ userId, onFollowChanged }) {
-  const { term, setTerm, botsOnly, setBotsOnly, riders, hasMore, loading, error, loadMore, setStatus } =
-    useRiderDiscovery()
+  const { term, setTerm, botsOnly, setBotsOnly, riders, hasMore, loading, error, loadMore, setStatus, active } =
+    useRiderDiscovery({ listAll: false })
   const sentinel = useRef(null)
 
   useEffect(() => {
@@ -139,6 +211,10 @@ export default function RidersExplorer({ userId, onFollowChanged }) {
           Bots
         </button>
       </div>
+      {!active ? (
+        <NewestRiders userId={userId} onStatusChange={() => onFollowChanged?.()} />
+      ) : (
+      <>
       {error && <p className="text-xs text-rose-500">{error}</p>}
       <ul className="space-y-2">
         {riders.map((r) => (
@@ -160,6 +236,8 @@ export default function RidersExplorer({ userId, onFollowChanged }) {
             Load more
           </button>
         </>
+      )}
+      </>
       )}
     </div>
   )

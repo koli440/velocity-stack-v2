@@ -77,3 +77,39 @@ export async function fetchRiderProfile(client, id) {
   const row = Array.isArray(data) ? data[0] : data
   return { rider: row || null, error: null }
 }
+
+// Find riders page: the newest riders as hero cards (3x2 grid), see migration 20270204000000.
+export const NEWEST_RIDERS_COUNT = 6
+
+export async function fetchNewestRiders(client, limit = NEWEST_RIDERS_COUNT) {
+  const { data, error } = await client.rpc('newest_riders', { p_limit: limit })
+  if (error) return { riders: [], error }
+  return { riders: data || [], error: null }
+}
+
+// "Joined today" / "Joined yesterday" / "Joined 5 days ago" / "Joined 3 weeks ago" / "Joined Mar 2026".
+export function formatJoined(ts, now = new Date()) {
+  if (!ts) return 'New rider'
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return 'New rider'
+  const day = (x) => Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate())
+  const days = Math.round((day(now) - day(d)) / 86400000)
+  if (days <= 0) return 'Joined today'
+  if (days === 1) return 'Joined yesterday'
+  if (days < 14) return `Joined ${days} days ago`
+  if (days < 60) return `Joined ${Math.floor(days / 7)} weeks ago`
+  return `Joined ${d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}`
+}
+
+// Compact "last ride" stat for the hero card: Today / 1 d / 12 d / 3 mo / —.
+export function formatLastRideShort(dateStr, now = new Date()) {
+  if (!dateStr) return '—'
+  const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00Z`)
+  if (Number.isNaN(d.getTime())) return '—'
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  const days = Math.round((today - d.getTime()) / 86400000)
+  if (days <= 0) return 'Today'
+  if (days < 60) return `${days} d`
+  if (days < 730) return `${Math.floor(days / 30)} mo`
+  return `${Math.floor(days / 365)} y`
+}
