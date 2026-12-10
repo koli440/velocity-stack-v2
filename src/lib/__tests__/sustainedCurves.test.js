@@ -7,6 +7,9 @@ import {
   computeSustainedCurves,
   sustainedPoints,
   formatSustained,
+  sustainedByDuration,
+  sustainedValueAt,
+  formatDurationTick,
 } from '../sustainedCurves.js'
 
 const fill = (n, v) => Array.from({ length: n }, () => v)
@@ -93,4 +96,24 @@ test('sustainedPoints and formatSustained', () => {
   assert.equal(formatSustained(45), '45 s')
   assert.equal(formatSustained(380), '6:20')
   assert.equal(formatSustained(3725), '1:02:05')
+})
+
+test('sustainedByDuration: staircase with time ascending and value falling', () => {
+  const pts = sustainedPoints({ 150: 930, 160: 330, 310: 330, 320: 30, 520: 30 })
+  const front = sustainedByDuration(pts)
+  assert.deepEqual(front.map((p) => [p.seconds, p.value]), [[30, 520], [330, 310], [930, 150]])
+  assert.equal(sustainedValueAt(front, 1).value, 520)
+  assert.equal(sustainedValueAt(front, 30).value, 520)
+  assert.equal(sustainedValueAt(front, 31).value, 310)
+  assert.equal(sustainedValueAt(front, 930).value, 150)
+  assert.equal(sustainedValueAt(front, 931), null)
+  assert.deepEqual(sustainedByDuration(null), [])
+})
+
+test('formatDurationTick', () => {
+  assert.equal(formatDurationTick(5), '5s')
+  assert.equal(formatDurationTick(300), '5m')
+  assert.equal(formatDurationTick(90), '1:30')
+  assert.equal(formatDurationTick(3600), '1h')
+  assert.equal(formatDurationTick(5400), '1h30')
 })

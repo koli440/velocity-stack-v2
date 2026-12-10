@@ -131,3 +131,38 @@ export function formatSustained(seconds) {
   const sec = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
 }
+
+/**
+ * The same curve turned round for a chart with time on X and the value on Y (like the durational
+ * curves): for each held time t, the highest bucket held for at least t seconds. Returns the
+ * corner points of that staircase, ascending by seconds (value strictly falling).
+ * @param {{ value: number, seconds: number }[]} points - from sustainedPoints() (extra fields are kept)
+ */
+export function sustainedByDuration(points) {
+  const front = []
+  const sorted = [...(points || [])]
+    .filter((p) => Number.isFinite(p?.value) && Number(p?.seconds) > 0)
+    .sort((a, b) => b.seconds - a.seconds || b.value - a.value)
+  for (const p of sorted) {
+    // Walking from the longest time down: keep a point only if it beats every longer one.
+    if (front.length && p.value <= front[front.length - 1].value) continue
+    front.push(p)
+  }
+  return front.reverse()
+}
+
+/** Highest value held for at least `seconds` on a sustainedByDuration() staircase (null past its end). */
+export function sustainedValueAt(front, seconds) {
+  for (const p of front || []) if (p.seconds >= seconds) return p
+  return null
+}
+
+/** Compact time tick for the log axis: 30s, 5m, 1h, 1h30. */
+export function formatDurationTick(seconds) {
+  const s = Math.round(Number(seconds) || 0)
+  if (s < 60) return `${s}s`
+  if (s < 3600) return s % 60 ? formatSustained(s) : `${s / 60}m`
+  const h = Math.floor(s / 3600)
+  const m = Math.round((s % 3600) / 60)
+  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`
+}

@@ -1,8 +1,9 @@
 'use client'
 
 // "Longest time at or above X" (the v1 duration model, src/lib/sustainedCurves.js), shown next to
-// the durational (best-average) curves. X axis = the value bucket (W, rpm, km/h, ...), Y axis = the
-// longest continuous time held at or above it (log scale), for this ride and for a baseline period.
+// the durational (best-average) curves. Axes match the durational chart: X axis = time held (log
+// scale), Y axis = the value (W, rpm, km/h, ...), i.e. the highest bucket held continuously for at
+// least that long, for this ride and for a baseline period.
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -17,6 +18,9 @@ import {
   computeSustainedCurves,
   sustainedPoints,
   formatSustained,
+  formatDurationTick,
+  sustainedByDuration,
+  sustainedValueAt,
   SUSTAINED_BUCKETS,
   SUSTAINED_GRACE_FRACTION,
 } from '../lib/sustainedCurves'
@@ -36,7 +40,8 @@ const METRICS = [
 
 const STEP_UNITS = { Power: 'W', Cadence: 'rpm', Speed: 'km/h', Torque: 'Nm', HeartRate: 'bpm' }
 
-const LOG_TICKS = [1, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
+// Spaced so the labels still fit on a phone-width log axis.
+const LOG_TICKS = [1, 10, 60, 300, 1200, 3600, 7200, 14400]
 
 export default function SustainedCurvesChart({
   timeSeries = null,
@@ -59,7 +64,7 @@ export default function SustainedCurvesChart({
   const visibleMetrics = METRICS.filter((m) => (!m.perKg || weightKg) && current[m.source || m.key])
   const metric = visibleMetrics.find((m) => m.key === activeMetric) || visibleMetrics[0]
   const dataKey = metric ? metric.source || metric.key : null
-  const toX = (bucket) => (metric?.perKg ? wattsPerKg(bucket, weightKg) : bucket)
+  const toValue = (bucket) => (metric?.perKg ? wattsPerKg(bucket, weightKg) : bucket)
 
   const overlay = useMemo(
     () => (metric ? curveOverlays(metric.key, activity, { weightKg }) : null),
@@ -68,34 +73,55 @@ export default function SustainedCurvesChart({
 
   const chartData = useMemo(() => {
     if (!dataKey) return []
-    const byBucket = new Map()
-    for (const p of sustainedPoints(current[dataKey])) {
-      byBucket.set(p.value, { bucket: p.value, current: p.seconds, baseline: null })
-    }
-    const base = baseline?.curves?.[dataKey] || {}
-    for (const [k, point] of Object.entries(base)) {
-      const bucket = Number(k)
-      const secs = Number(point?.value)
-      if (!Number.isFinite(bucket) || !(secs > 0)) continue
-      const row = byBucket.get(bucket) || { bucket, current: null, baseline: null }
-      row.baseline = secs
-      row.baselineActivityId = point.activityId ?? null
-      row.baselineActivityTitle = point.activityTitle ?? null
-      byBucket.set(bucket, row)
-    }
-    return [...byBucket.values()]
-      .sort((a, b) => a.bucket - b.bucket)
-      .map((r) => ({ ...r, x: toX(r.bucket) }))
-      .filter((r) => r.x != null)
+    const convert = (points) =>
+      points.map((p) => ({ ...p, value: toValue(p.value) })).filter((p) => p.value != null)
+    const currentFront = sustainedByDuration(convert(sustainedPoints(current[dataKey])))
+    const basePoints = Object.values(
+      Object.entries(baseline?.curves?.[dataKey] || {}).reduce((acc, [k, point]) => {
+        const bucket = Number(k)
+        const secs = Number(point?.value)
+        if (Number.isFinite(bucket) && secs > 0) {
+          acc[k] = {
+            value: bucket,
+            seconds: secs,
+            activityId: point.activityId ?? null,
+            activityTitle: point.activityTitle ?? null,
+          }
+        }
+        return acc
+      }, {})
+    )
+    const baselineFront = sustainedByDuration(convert(basePoints))
+    // Corner points of both staircases (plus 1 s so each line starts at the left edge).
+    const times = new Set([1])
+    for (const p of currentFront) times.add(p.seconds)
+    for (const p of baselineFront) times.add(p.seconds)
+    return [...times]
+      .sort((a, b) => a - b)
+      .map((t) => {
+        const cur = sustainedValueAt(currentFront, t)
+        const base = sustainedValueAt(baselineFront, t)
+        return {
+          t,
+          current: cur ? cur.value : null,
+          baseline: base ? base.value : null,
+          baselineActivityId: base?.activityId ?? null,
+          baselineActivityTitle: base?.activityTitle ?? null,
+        }
+      })
+      .filter((r) => r.current != null || r.baseline != null)
   }, [current, baseline, dataKey, metric?.perKg, weightKg])
 
   if (!metric) return null
 
   const periodLabel = PERIOD_OPTIONS.find((p) => p.key === period)?.label || 'Baseline'
-  const xMax = chartData.reduce((m, d) => Math.max(m, d.x), 0)
-  const yMax = chartData.reduce((m, d) => Math.max(m, d.current ?? 0, showBaseline ? d.baseline ?? 0 : 0), 1)
-  const yTop = LOG_TICKS.find((t) => t >= yMax) || yMax
-  const yTicks = LOG_TICKS.filter((t) => t <= yTop)
+  const yMax = chartData.reduce((m, d) => Math.max(m, d.current ?? 0, showBaseline ? d.baseline ?? 0 : 0), 0)
+  const tMax = chartData.reduce(
+    (m, d) => (d.current != null || (showBaseline && d.baseline != null) ? Math.max(m, d.t) : m),
+    1
+  )
+  const xTop = LOG_TICKS.find((t) => t >= tMax) || tMax
+  const xTicks = LOG_TICKS.filter((t) => t <= xTop)
   const step = SUSTAINED_BUCKETS[dataKey]
 
   const changePeriod = (next, range) => {
@@ -122,7 +148,7 @@ export default function SustainedCurvesChart({
             Longest time at or above
           </h2>
           <p className="text-[10px] text-slate-400 max-w-md">
-            For every {step} {STEP_UNITS[dataKey]} step: the longest continuous time held at or above it
+            The highest value held continuously for at least that long, in {step} {STEP_UNITS[dataKey]} steps
             (not an average). Short drops below count if they add up to at most {Math.round(SUSTAINED_GRACE_FRACTION * 100)}% of the interval.
           </p>
         </div>
@@ -210,34 +236,33 @@ export default function SustainedCurvesChart({
       <div className="w-full h-72 sm:h-80">
         {chartData.length > 0 ? (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 14, right: 16, left: 0, bottom: 0 }}>
+            <LineChart data={chartData} margin={{ top: 10, right: 16, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.2} />
               <XAxis
-                dataKey="x"
+                dataKey="t"
                 type="number"
-                domain={['dataMin', 'dataMax']}
+                scale="log"
+                domain={[1, xTop]}
+                allowDataOverflow
+                ticks={xTicks}
+                interval={0}
+                tickFormatter={formatDurationTick}
                 tickLine={false}
                 axisLine={{ stroke: '#cbd5e1', opacity: 0.6 }}
                 tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
               />
               <YAxis
-                scale="log"
-                domain={[1, yTop]}
-                allowDataOverflow
-                ticks={yTicks}
-                interval={0}
-                tickFormatter={formatSustained}
                 tickLine={false}
                 axisLine={false}
-                width={56}
                 tick={{ fill: '#94a3b8', fontSize: 11, fontWeight: 600 }}
+                domain={['auto', 'auto']}
               />
-              {showZones && curveOverlayElements(overlay, 'x', xMax)}
+              {showZones && curveOverlayElements(overlay, 'y', yMax)}
               <Tooltip
                 cursor={TOOLTIP_CURSOR_LINE}
                 content={
                   <ChartTooltip
-                    labelFormatter={(_, pl) => `≥ ${pl[0].payload.x} ${metric.unit}`}
+                    labelFormatter={(_, pl) => `Held for ${formatSustained(pl[0].payload.t)} or longer`}
                     render={({ payload }) => {
                       const d = payload[0].payload
                       return (
@@ -245,13 +270,13 @@ export default function SustainedCurvesChart({
                           {d.current != null && (
                             <div className="flex items-center justify-between gap-4">
                               <span className="text-slate-600 dark:text-slate-300">This ride:</span>
-                              <span className="font-black" style={{ color: metric.color }}>{formatSustained(d.current)}</span>
+                              <span className="font-black" style={{ color: metric.color }}>≥ {d.current} {metric.unit}</span>
                             </div>
                           )}
                           {showBaseline && d.baseline != null && (
                             <div className="flex items-center justify-between gap-4 text-slate-500 dark:text-slate-400">
                               <span>{periodLabel}:</span>
-                              <span className="font-bold text-slate-800 dark:text-slate-200">{formatSustained(d.baseline)}</span>
+                              <span className="font-bold text-slate-800 dark:text-slate-200">≥ {d.baseline} {metric.unit}</span>
                             </div>
                           )}
                           {showBaseline && d.baseline != null && d.baselineActivityId && (
@@ -272,25 +297,23 @@ export default function SustainedCurvesChart({
               />
               {showBaseline && (
                 <Line
-                  type="stepAfter"
+                  type="stepBefore"
                   dataKey="baseline"
                   stroke="#64748b"
                   strokeWidth={2}
                   strokeDasharray="4 4"
                   dot={false}
-                  connectNulls
                   isAnimationActive={false}
                   name={periodLabel}
                 />
               )}
               <Line
-                type="stepAfter"
+                type="stepBefore"
                 dataKey="current"
                 stroke={metric.color}
                 strokeWidth={3}
                 dot={false}
                 activeDot={{ r: 5, fill: metric.color }}
-                connectNulls
                 isAnimationActive={false}
                 name="This ride"
               />
