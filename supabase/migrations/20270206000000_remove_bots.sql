@@ -35,6 +35,16 @@ DROP FUNCTION IF EXISTS public.bots_seed(TEXT);
 DROP TYPE IF EXISTS public.bot_seg;
 
 -- 3. The bot accounts and all their data. Both conditions must hold, so a real account can never match.
+-- Rides go first, while the profiles still exist: trg_rider_stats upserts rider_stats on every activity delete,
+-- which fails with a rider_stats -> profiles FK error if the cascade removed the profile before the rides
+-- (first deploy of this migration failed that way and rolled back; nothing was applied).
+DELETE FROM public.activities a
+WHERE a.user_id IN (
+    SELECT u.id FROM auth.users u
+    WHERE u.email LIKE 'bot-%@bots.velocity-stack.invalid'
+      AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id AND p.is_bot)
+);
+
 DELETE FROM auth.users u
 WHERE u.email LIKE 'bot-%@bots.velocity-stack.invalid'
   AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id AND p.is_bot);
