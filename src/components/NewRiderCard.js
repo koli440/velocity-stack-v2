@@ -3,18 +3,7 @@ import { riderName, formatJoined, formatLastRideShort } from '../lib/riders'
 import BotBadge from './BotBadge'
 import Avatar from './Avatar'
 import RiderFollowButton from './RiderFollowButton'
-
-// Velodrome-oval banner art (decorative).
-function TrackBanner() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 320 96" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-      <rect x="24" y="14" width="272" height="68" rx="34" fill="none" stroke="#00F5A0" strokeOpacity="0.22" strokeWidth="1.5" />
-      <rect x="40" y="24" width="240" height="48" rx="24" fill="none" stroke="#38BDF8" strokeOpacity="0.18" strokeWidth="1.5" />
-      <rect x="56" y="34" width="208" height="28" rx="14" fill="none" stroke="#f97316" strokeOpacity="0.22" strokeWidth="1.5" />
-      <line x1="160" y1="8" x2="160" y2="30" stroke="#fff" strokeOpacity="0.35" strokeWidth="2" />
-    </svg>
-  )
-}
+import RiderBanner from './RiderBanner'
 
 function Stat({ value, label }) {
   return (
@@ -32,14 +21,14 @@ export default function NewRiderCard({ rider, userId, onStatusChange, now }) {
   return (
     <li className="glass-card flex flex-col overflow-hidden rounded-2xl border bg-white dark:bg-surface-darkCard border-slate-200 dark:border-surface-darkBorder shadow-sm">
       <div className="relative h-24 bg-slate-950 overflow-hidden">
-        <TrackBanner />
-        <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-brand-neon/40 bg-brand-neon/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-brand-neon">
+        <RiderBanner riderId={rider.id} banner={rider.banner} bannerUrl={rider.banner_url} />
+        <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-brand-neon/50 bg-slate-950/75 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-brand-neon">
           <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-neon" />
           {formatJoined(rider.joined_at, now)}
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-3.5 px-4 pb-4">
-        <Link href={href} className="-mt-8 self-start rounded-full" tabIndex={-1} aria-hidden="true">
+        <Link href={href} className="relative z-10 -mt-8 self-start rounded-full" tabIndex={-1} aria-hidden="true">
           <Avatar
             url={rider.avatar_url}
             name={name}
