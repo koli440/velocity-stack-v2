@@ -23,10 +23,22 @@ async function refetchAsFile(url, name) {
   return new File([blob], name, { type: blob.type || 'image/jpeg' })
 }
 
+// The profile loads several times at start-up (session, auth event, profile refresh). Overlapping runs each
+// uploaded a copy and then deleted the other's, which left the profile pointing at a deleted image.
+let running = null
+
 /** @returns {Promise<{ avatar_url?: string, banner_url?: string }>} the new URLs of images it replaced */
-export async function shrinkOwnImagesOnce(client, profile) {
+export function shrinkOwnImagesOnce(client, profile) {
+  if (typeof window === 'undefined' || !profile?.id) return Promise.resolve({})
+  if (running) return running.then(() => ({}))
+  running = shrinkOnce(client, profile).finally(() => {
+    running = null
+  })
+  return running
+}
+
+async function shrinkOnce(client, profile) {
   const changed = {}
-  if (typeof window === 'undefined' || !profile?.id) return changed
   try {
     if (window.localStorage.getItem(DONE_KEY) === profile.id) return changed
     if (profile.avatar_url && (await sizeOf(profile.avatar_url)) > OVERSIZED_BYTES) {

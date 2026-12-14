@@ -3,6 +3,7 @@
 // 20261022000000_profile_images.sql). Images are downscaled in the browser on upload and cropped with CSS.
 
 import { downscaleImage } from './imageResize.js'
+import { removeStaleProfileImages } from './profileImageCleanup.js'
 
 export const AVATAR_BUCKET = 'avatars'
 // Uploads are downscaled in the browser to this longest side before they are stored.
@@ -65,10 +66,6 @@ export async function removeAvatar(client, { userId }) {
   return { error: null }
 }
 
-// Best effort: a failed cleanup only leaves an orphaned file behind.
-async function removeAvatarObjects(client, userId, keepPath = null) {
-  const bucket = client.storage.from(AVATAR_BUCKET)
-  const { data } = await bucket.list(userId)
-  const stale = (data || []).map((o) => `${userId}/${o.name}`).filter((p) => p !== keepPath)
-  if (stale.length) await bucket.remove(stale)
+function removeAvatarObjects(client, userId, keepPath = null) {
+  return removeStaleProfileImages(client, { bucket: AVATAR_BUCKET, column: 'avatar_url', userId, keepPath })
 }
