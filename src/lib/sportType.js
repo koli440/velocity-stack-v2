@@ -214,12 +214,6 @@ export function otherSportLabel(raw) {
   return (words.charAt(0).toUpperCase() + words.slice(1)).slice(0, 40)
 }
 
-export const isRunActivity = (a) => (a?.activity_type ?? a?.activityType) === 'run'
-export const isSwimActivity = (a) => (a?.activity_type ?? a?.activityType) === 'swim'
-export const isSkiActivity = (a) => (a?.activity_type ?? a?.activityType) === 'ski'
-export const isSkateActivity = (a) => (a?.activity_type ?? a?.activityType) === 'skate'
-export const isOtherActivity = (a) => (a?.activity_type ?? a?.activityType) === 'other'
-
 /** A non-default sport worth a tag in lists: runs and non-road ride flavours (road rides, track and gym have their own). */
 export const isSportFlavour = (a) => {
   const type = a?.activity_type ?? a?.activityType

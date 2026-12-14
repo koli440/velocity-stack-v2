@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { buildActivityInsert } from '../lib/activityRecord'
+import { insertCurves } from '../lib/activityCurves'
 import { autoLinkActivity, localDayOf } from '../lib/plannedWorkouts'
 import { prepareAnalysis } from '../lib/gymAnalysis'
 import { saveGymDetail, buildGymDetail, gymTotals } from '../lib/gymDetail'
@@ -222,21 +223,8 @@ export default function FitUploader({
       if (actError) throw actError
 
       // 2. Write the curves into the activity_curves table (data column)
-      if (prepared.curves && Object.keys(prepared.curves).length > 0) {
-        const curveRows = Object.entries(prepared.curves).map(
-          ([metricType, metricData]) => ({
-            activity_id: activity.id,
-            curve_type: metricType,
-            data: metricData,
-          })
-        )
-
-        const { error: curvesError } = await supabase
-          .from('activity_curves')
-          .insert(curveRows)
-
-        if (curvesError) throw curvesError
-      }
+      const curvesError = await insertCurves(supabase, activity.id, prepared.curves)
+      if (curvesError) throw curvesError
 
       if (prepared.gym) {
         const gymError = await saveGymDetail(supabase, prepared.gym, { activityId: activity.id, userId: currentUser.id })

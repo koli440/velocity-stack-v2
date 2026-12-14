@@ -12,6 +12,9 @@ import { secondsInLtZone } from './lactateThresholds.js'
 import { wattsPerKg } from './wkg.js'
 import { ZONE_COUNT, ZONE_NAMES, zoneSeconds } from './powerZones.js'
 import { thresholdEstimate } from './thresholdEstimates.js'
+import { normalizedPower } from './normalizedPower.js'
+
+export { normalizedPower }
 
 /** Default HR recovery window (seconds) when `hr_recovery` has no explicit `(<n>sec)`. */
 export const DEFAULT_HR_RECOVERY_WINDOW_SEC = 60
@@ -92,21 +95,6 @@ function mean(arr) {
 
 function sliceStream(stream, start, end) {
   return Array.isArray(stream) && stream.length ? stream.slice(start, Math.min(end, stream.length)) : []
-}
-
-/** Normalized power: 4th-root of the mean 4th power of the 30s rolling average. Needs >= 30 samples. */
-export function normalizedPower(watts) {
-  const w = watts.map((v) => v || 0)
-  if (w.length < 30) return null
-  let sum = w.slice(0, 30).reduce((a, b) => a + b, 0)
-  let acc = Math.pow(sum / 30, 4)
-  let count = 1
-  for (let i = 30; i < w.length; i++) {
-    sum += w[i] - w[i - 30]
-    acc += Math.pow(sum / 30, 4)
-    count++
-  }
-  return Math.pow(acc / count, 0.25)
 }
 
 /** Power:HR decoupling: relative drop of the second half's W/bpm vs the first half's. */
