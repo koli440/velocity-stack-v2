@@ -7,6 +7,10 @@ import { findDuplicate, resolveDuplicate } from './activityDuplicates.js'
 export const SYNC_OVERLAP_DAYS = 2
 export const MANUAL_SYNC_COOLDOWN_S = 60
 export const CRON_MIN_INTERVAL_S = 600
+// Riders with no ride in INACTIVE_RIDER_DAYS (and no history import running) are polled hourly instead of every
+// 15 minutes. Webhooks, "Sync now" and chained backfill runs are not affected.
+export const INACTIVE_RIDER_DAYS = 14
+export const INACTIVE_MIN_INTERVAL_S = 3600
 // A run that chains straight into the next one only needs to avoid re-claiming a connection that is still running.
 export const CHAIN_MIN_INTERVAL_S = 3
 export const MAX_CHAIN_DEPTH = 20
@@ -105,11 +109,14 @@ export const PROVIDER_LABELS = { intervals: 'Intervals.icu', strava: 'Strava', w
 
 /** Connections the cron should process now: active, not attempted recently, least recently tried first.
  *  Credentials: an Intervals api_key or a Strava refresh_token. */
-export function pickDueConnections(rows, { now = new Date(), minIntervalS = CRON_MIN_INTERVAL_S, limit = 10 } = {}) {
+export function pickDueConnections(rows, { now = new Date(), minIntervalS = CRON_MIN_INTERVAL_S, limit = 10, activeUserIds = null } = {}) {
   const cutoff = now.getTime() - minIntervalS * 1000
+  // activeUserIds (a Set) is passed by the periodic cron only: riders outside it wait the longer interval.
+  const idleCutoff = now.getTime() - Math.max(minIntervalS, INACTIVE_MIN_INTERVAL_S) * 1000
+  const cutoffFor = (r) => (activeUserIds && !activeUserIds.has(r.user_id) && !needsBackfill(r) ? idleCutoff : cutoff)
   return (rows || [])
     .filter((r) => r.status === 'active' && (r.api_key || r.access_token || r.refresh_token) && r.external_athlete_id)
-    .filter((r) => !r.last_attempt_at || new Date(r.last_attempt_at).getTime() <= cutoff)
+    .filter((r) => !r.last_attempt_at || new Date(r.last_attempt_at).getTime() <= cutoffFor(r))
     .sort((a, b) => (a.last_attempt_at ? new Date(a.last_attempt_at).getTime() : 0) - (b.last_attempt_at ? new Date(b.last_attempt_at).getTime() : 0))
     .slice(0, limit)
 }

@@ -9,25 +9,18 @@ import {
   MAX_PHOTOS_PER_ACTIVITY,
   MAX_PHOTO_DIMENSION,
   validatePhotoFile,
-  fitWithin,
   fetchActivityPhotos,
   uploadActivityPhoto,
   deleteActivityPhoto,
 } from '../lib/activityPhotos'
+import { downscaleImage } from '../lib/imageResize'
 
-// Downscales to MAX_PHOTO_DIMENSION and re-encodes (also strips EXIF/GPS metadata).
-async function resizeImage(file) {
-  const bitmap = await createImageBitmap(file)
-  const { width, height } = fitWithin(bitmap.width, bitmap.height, MAX_PHOTO_DIMENSION)
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height)
-  bitmap.close?.()
-  const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not process image'))), type, 0.85)
-  )
+// Downscales to MAX_PHOTO_DIMENSION and re-encodes (also strips EXIF/GPS metadata). Always re-encoded: photos
+// must never keep their GPS metadata, however small.
+const resizeImage = async (file) => {
+  const out = await downscaleImage(file, MAX_PHOTO_DIMENSION, { keepSmall: false })
+  if (out === file) throw new Error('Could not process image')
+  return out
 }
 
 // Photo gallery for an activity (issue #49). Anyone who can see the activity can view;

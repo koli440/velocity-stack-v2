@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { supabase } from '../lib/supabase'
+import { shrinkOwnImagesOnce } from '../lib/shrinkOwnImages'
 import { trackOAuthSignUpOnce } from '../lib/signupTracking'
 import { fetchTracks } from '../lib/lookups'
 import Sidebar from './Sidebar'
@@ -71,6 +72,10 @@ export default function AppShell({ children }) {
 
     if (data) {
       setProfile(data)
+      // Old 3-4 MB avatar / banner uploads are downscaled once, in the owner's browser.
+      shrinkOwnImagesOnce(supabase, data).then((changed) => {
+        if (Object.keys(changed).length) setProfile((p) => (p ? { ...p, ...changed } : p))
+      })
       if (data.theme_preference) {
         setTheme(data.theme_preference)
       }

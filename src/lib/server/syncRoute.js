@@ -19,6 +19,7 @@ import {
   PROVIDER_LABELS,
   MAX_CHAIN_DEPTH,
   minIntervalFor,
+  INACTIVE_RIDER_DAYS,
 } from '../syncPlan'
 
 export const TIME_BUDGET_MS = 45000
@@ -55,6 +56,17 @@ export async function matchesSetting(service, key, token) {
 }
 
 export const isCronToken = (service, token) => matchesSetting(service, 'cron_token', token)
+
+/** Riders (of these connection rows) with a ride in the last INACTIVE_RIDER_DAYS, or null when unknown. */
+export async function recentlyActiveUsers(service, rows, now = new Date()) {
+  const ids = [...new Set((rows || []).map((r) => r.user_id).filter(Boolean))]
+  if (!ids.length) return new Set()
+  const since = new Date(now.getTime() - INACTIVE_RIDER_DAYS * 86400000).toISOString()
+  const { data, error } = await service.from('activities').select('user_id').in('user_id', ids).gte('activity_date', since).limit(5000)
+  // Unknown activity: keep everyone on the normal interval.
+  if (error) return null
+  return new Set((data || []).map((r) => r.user_id))
+}
 
 // Marks connections as attempted so overlapping runs/manual syncs don't pick them up again.
 export async function claim(service, rows) {
@@ -140,8 +152,11 @@ export async function handleSyncRequest(req, provider) {
         .order('last_attempt_at', { ascending: true, nullsFirst: true })
         .limit(100)
       if (error) throw error
-      const minIntervalS = minIntervalFor(provider, { depth, userId: typeof body?.userId === 'string' ? body.userId : null })
-      const due = await claim(service, pickDueConnections(data, { limit: CRON_BATCH, minIntervalS }))
+      const targeted = typeof body?.userId === 'string'
+      const minIntervalS = minIntervalFor(provider, { depth, userId: targeted ? body.userId : null })
+      // The periodic run polls riders without a recent ride less often (webhooks and chains are not throttled).
+      const activeUserIds = !targeted && depth === 0 && provider !== 'whoop' ? await recentlyActiveUsers(service, data) : null
+      const due = await claim(service, pickDueConnections(data, { limit: CRON_BATCH, minIntervalS, activeUserIds }))
       const results = await runProvider(provider, service, due, deps)
       const chained = await finishRun({
         req, service, provider, results, budget, depth, token,
