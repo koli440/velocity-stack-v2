@@ -10,6 +10,7 @@
 // `analyzeFile`/`supabase` doubles in unit tests without a browser or network access.
 
 import { buildActivityInsert, INSERTED_ACTIVITY_COLUMNS } from './activityRecord.js'
+import { insertCurves } from './activityCurves.js'
 import { prepareAnalysis } from './gymAnalysis.js'
 import { resolveRideType } from './sportType.js'
 import { saveGymDetail } from './gymDetail.js'
@@ -231,16 +232,9 @@ export async function importSingleFitFile({
     }
     const activity = { ...activityInsert, ...inserted }
 
-    if (prepared.curves && Object.keys(prepared.curves).length > 0) {
-      const curveRows = Object.entries(prepared.curves).map(([curveType, curveData]) => ({
-        activity_id: activity.id,
-        curve_type: curveType,
-        data: curveData,
-      }))
-      const { error: curvesError } = await supabase.from('activity_curves').insert(curveRows)
-      if (curvesError) {
-        console.warn(`Failed to persist durational curves for ${fileName}:`, curvesError.message)
-      }
+    const curvesError = await insertCurves(supabase, activity.id, prepared.curves)
+    if (curvesError) {
+      console.warn(`Failed to persist durational curves for ${fileName}:`, curvesError.message)
     }
 
     if (prepared.gym) {

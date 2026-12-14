@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getRequestUser } from '../../../../lib/supabaseServer'
 import { buildFeedPreview } from '../../../../lib/routePreview'
 import { buildPowerPreview } from '../../../../lib/powerPreview.js'
+import { insertCurves } from '../../../../lib/activityCurves.js'
 
 export async function POST(req) {
   try {
@@ -61,14 +62,7 @@ export async function POST(req) {
     }
 
     // Also persist the individual durational curves into activity_curves (for chart components)
-    if (curves && Object.keys(curves).length > 0) {
-      const curveRows = Object.entries(curves).map(([curveType, curveData]) => ({
-        activity_id: data.id,
-        curve_type: curveType,
-        data: curveData,
-      }))
-      await supabase.from('activity_curves').insert(curveRows)
-    }
+    await insertCurves(supabase, data.id, curves)
 
     return NextResponse.json({
       success: true,

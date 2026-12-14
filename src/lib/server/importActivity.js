@@ -5,6 +5,7 @@
 // Used by the manual Intervals.icu modal (via /api/sync/intervals) and, later, background sync.
 
 import { buildActivityInsert, INSERTED_ACTIVITY_COLUMNS } from '../activityRecord.js'
+import { insertCurves } from '../activityCurves.js'
 import { findDuplicate, loadFingerprintsFor, resolveDuplicate } from '../activityDuplicates.js'
 import { ImportError, DUPLICATE_MESSAGE } from './importErrors.js'
 import { autoLinkActivity, dayOfLocalStamp } from '../plannedWorkouts.js'
@@ -194,16 +195,6 @@ async function autoLinkImported(supabase, activity, startDateLocal) {
   if (localDay) await autoLinkActivity(supabase, { activity, localDay })
 }
 
-/** One activity_curves row per metric; empty/null curves are skipped. Returns the insert error, if any. */
-export async function insertCurves(supabase, activityId, curves) {
-  const rows = Object.entries(curves || {})
-    .filter(([, data]) => data && Object.keys(data).length > 0)
-    .map(([curveType, data]) => ({ activity_id: activityId, curve_type: curveType, data }))
-  if (rows.length === 0) return null
-  const { error } = await supabase.from('activity_curves').insert(rows)
-  return error || null
-}
-
 /** Recent titles (to avoid repeats) and the replaced copy's title/lock. Best effort: naming never blocks an import. */
 async function loadNamingContext(supabase, userId, replacedId) {
   const out = { recentNames: [], replaced: null }
@@ -241,4 +232,4 @@ export async function loadImportProfile(supabase, userId) {
   return { ...(data || {}), ftp_history: ftpRows || [], weight_history: weightRows || [] }
 }
 
-export { DUPLICATE_MESSAGE }
+export { DUPLICATE_MESSAGE, insertCurves }

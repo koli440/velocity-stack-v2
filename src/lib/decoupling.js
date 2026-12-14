@@ -1,4 +1,6 @@
 // Efficiency and decoupling trend (docs/lab/decoupling.md): Pw:HR of the first vs second half of steady rides.
+import { normalizedPower as np30 } from './normalizedPower.js'
+
 export const MIN_STEADY_SEC = 45 * 60
 export const MAX_VARIABILITY_INDEX = 1.1
 export const DECOUPLING_REFERENCE_PCT = 5
@@ -7,20 +9,8 @@ const MIN_COVERAGE = 0.9
 
 const pos = (v) => (Number(v) > 0 ? Number(v) : 0)
 
-// Rolling 30 s normalised power, as used for the variability index.
-function normalizedPower(watts) {
-  const win = 30
-  if (watts.length < win) return null
-  let sum = 0
-  let acc = 0
-  let n = 0
-  for (let i = 0; i < watts.length; i++) {
-    sum += pos(watts[i])
-    if (i >= win) sum -= pos(watts[i - win])
-    if (i >= win - 1) { acc += (sum / win) ** 4; n++ }
-  }
-  return n ? (acc / n) ** 0.25 : null
-}
+// Rolling 30 s normalised power, as used for the variability index (negative / invalid samples count as 0).
+const normalizedPower = (watts) => np30(Array.from(watts, pos))
 
 function halfStats(watts, hr, s, e) {
   let w = 0

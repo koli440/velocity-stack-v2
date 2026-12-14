@@ -7,6 +7,7 @@
 
 import { deriveSpeedFromCadence, hasSpeedSignal as hasRealSpeedSignal } from './trackGearing.js'
 import { deriveSpeedAndDistanceFromGps } from './gpsDistance.js'
+import { normalizedPower } from './normalizedPower.js'
 
 export const DURATIONAL_INTERVALS = [1, 5, 10, 15, 30, 60, 120, 180, 300, 600, 900, 1200, 1800, 3600]
 
@@ -42,19 +43,8 @@ export function meanOf(values) {
 }
 
 export function computeNormalizedPower(wattsStream, windowSec = 30) {
-  if (!wattsStream || wattsStream.length < windowSec) return null
-
-  let sum = 0
-  for (let i = 0; i < windowSec; i++) sum += wattsStream[i] || 0
-  const rollingAvgs = [sum / windowSec]
-
-  for (let i = windowSec; i < wattsStream.length; i++) {
-    sum += (wattsStream[i] || 0) - (wattsStream[i - windowSec] || 0)
-    rollingAvgs.push(sum / windowSec)
-  }
-
-  const quadMean = meanOf(rollingAvgs.map((v) => v ** 4))
-  return quadMean != null ? Math.round(quadMean ** 0.25) : null
+  const np = normalizedPower(wattsStream, windowSec)
+  return np != null && Number.isFinite(np) ? Math.round(np) : null
 }
 
 export function computeElevationChanges(altitudeStream) {
