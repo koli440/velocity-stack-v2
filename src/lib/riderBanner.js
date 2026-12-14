@@ -3,6 +3,7 @@
 // automatic: picked from the rider's id, so it stays the same on every visit.
 // Shapes are drawn in a 320x96 box (see RiderBanner).
 
+import { removeStaleProfileImages } from './profileImageCleanup.js'
 import { downscaleImage } from './imageResize.js'
 
 export const BANNER_W = 320
@@ -172,11 +173,8 @@ export function isOwnBannerUrl(url, riderId) {
   return re.test(url)
 }
 
-async function removeBannerObjects(client, userId, keepPath = null) {
-  const bucket = client.storage.from(BANNER_BUCKET)
-  const { data } = await bucket.list(userId)
-  const stale = (data || []).map((o) => `${userId}/${o.name}`).filter((p) => p !== keepPath)
-  if (stale.length) await bucket.remove(stale)
+function removeBannerObjects(client, userId, keepPath = null) {
+  return removeStaleProfileImages(client, { bucket: BANNER_BUCKET, column: 'banner_url', userId, keepPath })
 }
 
 /** Uploads the file, stores its URL on the profile and removes the previous images. */
