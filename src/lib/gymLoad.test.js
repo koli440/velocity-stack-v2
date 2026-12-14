@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { computeGymLoad, summarizeHistory, typicalGymHr, repImpliedIntensity, nameKey } from './gymLoad.js'
+import { computeGymLoad, summarizeHistory, typicalGymHr, repImpliedIntensity, nameKey, GYM_LOAD_CONSTANTS } from './gymLoad.js'
 
 const round2 = (v) => Math.round(v * 100) / 100
 const set = (reps, weight_kg, extra = {}) => ({ set_type: 'active', kind: 'working', load_mode: 'weighted', reps, weight_kg, metrics: {}, ...extra })
@@ -190,4 +190,21 @@ test('history is shared across aliases through the catalogue id', () => {
   assert.equal(hist['c:c-lp'].sessions, 3)
   const r = computeGymLoad({ exercises: [{ name: 'LEG  PRESS', catalogue_id: 'c-lp', catalogue: { id: 'c-lp', movement_type: 'strength', unilateral: false }, sets: [set(5, 200)] }], history: hist })
   assert.equal(r.breakdown[0].source, 'history')
+})
+
+test('bodyweight sets with a known body weight: added load raises intensity, assistance lowers it, plain sets stay', () => {
+  const bw = (reps, w, mode = 'bodyweight') => ({ set_type: 'active', kind: 'working', reps, weight_kg: w ?? null, load_mode: mode })
+  const run = (sets, bodyKg, name = 'Dřep s vestou') => computeGymLoad({ exercises: [{ name, sets }], bodyKg }).breakdown[0]
+  // Without a body weight: unchanged (fixed dynamic intensity).
+  assert.equal(run([bw(10, 14)], null).source, 'dynamic')
+  // 79 kg + 14 kg vest: 0.5 x 93 / 79 = 0.59.
+  const vest = run([bw(10, 14)], 79)
+  assert.equal(vest.source, 'bodyweight')
+  assert.equal(vest.intensity, 0.59)
+  assert.equal(run([bw(10)], 79).intensity, 0.5)
+  assert.equal(run([bw(5, 20, 'assisted')], 80, 'Pull-up').intensity, 0.38)
+  // Jumps keep their fixed value.
+  assert.equal(run([bw(6, 10)], 79, 'Výskoky na bednu').source, 'dynamic')
+  // A heavy vest is capped.
+  assert.equal(run([bw(5, 80)], 79).intensity, GYM_LOAD_CONSTANTS.BODYWEIGHT_INTENSITY_MAX)
 })

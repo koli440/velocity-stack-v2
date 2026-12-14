@@ -3,7 +3,7 @@
 // planned gym workouts (planned_workouts.gym_exercises, 20270196000000_mcp_gym.sql). Pure: input
 // normalisation and output views, no I/O.
 
-import { buildSavePayload, toEditable, gymSummary, bestSet, VELOCITY_FIELDS, MAX_EXERCISES } from '../gymDetail.js'
+import { buildSavePayload, toEditable, gymSummary, bestSet, bodyweightPct, VELOCITY_FIELDS, MAX_EXERCISES } from '../gymDetail.js'
 
 export const MAX_PLANNED_EXERCISES = 50
 export const MAX_PLANNED_SETS = 300
@@ -13,6 +13,8 @@ export const MAX_SHORTHAND_SETS = 50
 export const SET_FIELDS = Object.freeze(['kind', 'reps', 'weight_kg', 'duration_s', 'rest_s', 'rpe', 'rir', 'tempo', 'side', 'load_mode', 'notes'])
 const PLANNED_SET_FIELDS = Object.freeze([...SET_FIELDS, 'reps_max'])
 const EXERCISE_FIELDS = Object.freeze(['name', 'notes', 'sets'])
+// Completed sessions only: the share of body weight a bodyweight / assisted set moves (push-up ~65).
+const SESSION_EXERCISE_FIELDS = Object.freeze([...EXERCISE_FIELDS, 'bodyweight_pct'])
 
 class GymInputError extends Error {}
 const fail = (m) => { throw new GymInputError(m) }
@@ -27,13 +29,15 @@ const isPlainObject = (v) => v != null && typeof v === 'object' && !Array.isArra
 function expandExercises(list, { planned }) {
   if (!Array.isArray(list)) fail('exercises must be a list')
   const setFields = planned ? PLANNED_SET_FIELDS : SET_FIELDS
+  const exerciseFields = planned ? EXERCISE_FIELDS : SESSION_EXERCISE_FIELDS
   return list.map((ex, i) => {
     if (!isPlainObject(ex)) fail(`exercises[${i}] must be an object`)
     for (const k of Object.keys(ex)) {
-      if (!EXERCISE_FIELDS.includes(k) && !setFields.includes(k)) fail(`exercises[${i}]: unknown field ${k}`)
+      if (!exerciseFields.includes(k) && !setFields.includes(k)) fail(`exercises[${i}]: unknown field ${k}`)
     }
     if (typeof ex.name !== 'string' || !ex.name.trim()) fail(`exercises[${i}] needs a name`)
     if (ex.notes != null && typeof ex.notes !== 'string') fail(`${ex.name}: notes must be a string`)
+    if (ex.bodyweight_pct != null && (typeof ex.bodyweight_pct !== 'number' || !Number.isFinite(ex.bodyweight_pct))) fail(`${ex.name}: bodyweight_pct must be a number`)
     const defaults = {}
     // `notes` on the exercise are the exercise's notes, never copied to its sets.
     for (const k of setFields) if (k !== 'notes' && ex[k] !== undefined) defaults[k] = ex[k]
@@ -47,6 +51,7 @@ function expandExercises(list, { planned }) {
     return {
       name: ex.name,
       notes: ex.notes ?? null,
+      ...(planned ? {} : { bodyweight_pct: ex.bodyweight_pct ?? null }),
       sets: sets.map((s, j) => {
         if (!isPlainObject(s)) fail(`${ex.name}, set ${j + 1} must be an object`)
         for (const k of Object.keys(s)) if (!setFields.includes(k)) fail(`${ex.name}, set ${j + 1}: unknown field ${k}`)
@@ -67,7 +72,7 @@ export function gymSessionArg(v) {
   if (!list.length) fail('Give at least one exercise')
   const out = buildSavePayload(list)
   if (out.error) fail(out.error)
-  return out.exercises.map(({ catalogue_id, ...ex }) => ex)
+  return out.exercises.map(({ catalogue_id, bodyweight_pct, ...ex }) => (bodyweight_pct != null ? { ...ex, bodyweight_pct } : ex))
 }
 
 /**
@@ -161,26 +166,34 @@ export function setsLine(sets) {
 
 /**
  * A loaded gym detail (fetchGymDetail) -> tool output: every exercise with its sets (rest folded into rest_s),
- * a one-line summary, the best estimated 1RM (Epley, an ESTIMATE) and the session totals.
+ * a one-line summary, the best estimated 1RM (Epley, an ESTIMATE, on the whole load: body weight x share + added
+ * weight for bodyweight sets) and the session totals (volume counts bodyweight sets the same way).
  */
 export function gymDetailView(detail, { edited = null } = {}) {
   if (!detail?.exercises?.length) return null
+  const bodyKg = detail.bodyKg ?? null
   const editable = toEditable(detail)
-  const totals = gymSummary({ exercises: editable })
+  const totals = gymSummary({ exercises: editable }, { bodyKg })
   return {
     exercises: editable.map((ex) => {
       const sets = ex.sets.map(compactSet)
-      const best = bestSet(ex)
+      const best = bestSet(ex, 'epley', { bodyKg })
+      const usesBody = ex.sets.some((s) => s.load_mode === 'bodyweight' || s.load_mode === 'assisted')
       return {
         name: ex.name,
         ...(ex.category ? { category: ex.category } : {}),
         ...(ex.notes ? { notes: ex.notes } : {}),
+        ...(usesBody ? { bodyweight_pct: bodyweightPct(ex) } : {}),
         summary: setsLine(sets),
         sets,
         ...(best ? { estimated_1rm_kg: best.e1rm } : {}),
       }
     }),
-    totals: { exercises: totals.exercises, sets: totals.sets, reps: totals.reps, volume_kg: totals.volumeKg },
+    totals: {
+      exercises: totals.exercises, sets: totals.sets, reps: totals.reps, volume_kg: totals.volumeKg,
+      ...(bodyKg ? { body_weight_kg: bodyKg } : {}),
+      ...(totals.bodyweightMissing ? { note: 'No body weight known: bodyweight sets count their added weight only.' } : {}),
+    },
     edited_by_hand: edited ? { at: edited.edited_at || null, by_coach: !!edited.edited_by_coach } : false,
   }
 }

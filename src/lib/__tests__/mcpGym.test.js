@@ -49,7 +49,12 @@ test('gym detail view: every set with reps and weight, rest folded in, summary, 
   assert.equal(squat.summary, 'warm-up 1x5 @ 60 kg, 2x5 @ 100 kg RPE 8, 1x3 @ 110 kg')
   assert.equal(squat.estimated_1rm_kg, 121) // 110 * (1 + 3/30), beats 100 x 5 = 116.7
   assert.equal(v.exercises[1].summary, '2x8 @ BW')
-  assert.deepEqual(v.totals, { exercises: 2, sets: 6, reps: 34, volume_kg: 1630 })
+  assert.deepEqual(v.totals, { exercises: 2, sets: 6, reps: 34, volume_kg: 1630, note: 'No body weight known: bodyweight sets count their added weight only.' })
+  assert.equal(v.exercises[1].bodyweight_pct, 100)
+  // With the rider's body weight the pull-ups count: 16 reps x 80 kg = 1280 kg more, and an e1RM on 80 kg.
+  const w = gymDetailView({ ...DETAIL, bodyKg: 80 })
+  assert.deepEqual(w.totals, { exercises: 2, sets: 6, reps: 34, volume_kg: 2910, body_weight_kg: 80 })
+  assert.equal(w.exercises[1].estimated_1rm_kg, 101.3)
   assert.deepEqual(v.edited_by_hand, { at: '2026-12-01T10:00:00Z', by_coach: false })
   assert.equal(gymDetailView(null), null)
   assert.equal(gymDetailView({ exercises: [] }), null)
@@ -75,6 +80,10 @@ test('completed session input: list or count of sets, exercise-level defaults, e
   assert.equal(ex[1].sets[1].load_mode, 'bodyweight')
   assert.equal(ex[1].sets[1].notes, 'shaky')
   assert.ok(!('catalogue_id' in ex[0]))
+  assert.ok(!('bodyweight_pct' in ex[0]))
+  assert.equal(gymSessionArg([{ name: 'Push-up', sets: 2, reps: 10, load_mode: 'bodyweight', bodyweight_pct: 64 }])[0].bodyweight_pct, 64)
+  assert.throws(() => gymSessionArg([{ name: 'Push-up', sets: 1, bodyweight_pct: 2 }]), /share/)
+  assert.throws(() => plannedGymArg([{ name: 'Push-up', sets: 1, bodyweight_pct: 64 }]), /unknown field bodyweight_pct/)
   for (const [bad, msg] of [
     [[], /at least one/], ['x', /must be a list/], [[{ sets: 3 }], /needs a name/], [[{ name: 'A', sets: 0 }], /count between/],
     [[{ name: 'A', sets: 2, reps: 2.5 }], /whole number/], [[{ name: 'A', sets: 1, rpe: 11 }], /RPE/], [[{ name: 'A', sets: 1, tempo: 'slow' }], /tempo/],

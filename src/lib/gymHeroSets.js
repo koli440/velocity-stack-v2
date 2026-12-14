@@ -6,13 +6,13 @@ export async function fetchGymSetsByActivity(client, activityIds) {
   if (!ids.length) return { byActivity, error: null }
   const { data, error } = await client
     .from('gym_sets')
-    .select('activity_id, exercise_id, set_type, reps, weight_kg')
+    .select('activity_id, exercise_id, set_type, reps, weight_kg, load_mode, gym_exercises(name, bodyweight_pct)')
     .in('activity_id', ids)
     .eq('set_type', 'active')
   if (error) return { byActivity: new Map(), error }
-  for (const row of data || []) {
+  for (const { gym_exercises: ex, ...row } of data || []) {
     if (!byActivity.has(row.activity_id)) byActivity.set(row.activity_id, [])
-    byActivity.get(row.activity_id).push(row)
+    byActivity.get(row.activity_id).push({ ...row, exercise_name: ex?.name ?? null, bodyweight_pct: ex?.bodyweight_pct ?? null })
   }
   return { byActivity, error: null }
 }

@@ -47,9 +47,19 @@ test('gym volume switches to tonnes from 10000 kg', () => {
   assert.deepEqual(m.find((i) => i.key === 'volume'), { key: 'volume', icon: 'trend', value: '10.5', unit: 't' })
 })
 
-test('gym partial data hides empty tiles; bodyweight sets add no volume', () => {
+test('gym partial data hides empty tiles; unloaded weighted sets add no volume', () => {
   const m = gymSummaryMetrics({ moving_time_s: 600 }, [row('a', 15, null), row('a', 15, 0)])
   assert.deepEqual(m.map((i) => i.key), ['time', 'exercises', 'sets'])
+})
+
+test('gym bodyweight sets count body weight x share plus added load, like the session page', () => {
+  const bw = (reps, weight_kg, exercise_name, load_mode = 'bodyweight') => ({ exercise_id: exercise_name, reps, weight_kg, set_type: 'active', load_mode, exercise_name })
+  const sets = [bw(10, 14, 'Dřep s vestou'), bw(10, null, 'Kliky'), bw(5, 20, 'Pull-up', 'assisted')]
+  // 10 x 93 + 10 x 51.35 + 5 x 59 = 1738.5
+  const m = gymSummaryMetrics({ weight_at_activity_kg: 79 }, sets)
+  assert.deepEqual(m.find((i) => i.key === 'volume'), { key: 'volume', icon: 'trend', value: '1739', unit: 'kg' })
+  // Without a body weight snapshot: added load only (140 kg).
+  assert.equal(gymSummaryMetrics({}, sets).find((i) => i.key === 'volume').value, '140')
 })
 
 test('gym without any data yields no tiles', () => {

@@ -4,7 +4,8 @@ export const GYM_SOURCE_LABELS = Object.freeze({
   history: 'your earlier sessions (best estimated 1RM)',
   reps: 'reps performed (a rep ceiling, no earlier data)',
   velocity: 'bar speed loss within the exercise',
-  dynamic: 'fixed value for jumps and throws (weight ignored)',
+  dynamic: 'fixed value for jumps, throws and bodyweight sets without a known body weight',
+  bodyweight: 'body weight plus added load (vest) or minus assistance',
   mixed: 'a mix of the above',
 })
 

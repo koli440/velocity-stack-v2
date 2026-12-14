@@ -22,7 +22,7 @@ test('buildGymDetail groups consecutive sets into exercises and keeps rests', ()
   assert.equal(d.exercises[0].sets.length, 4)
   assert.equal(restAfter(d.exercises[0], 0), 90)
   assert.equal(d.exercises[1].name, 'Front squat')
-  assert.deepEqual(gymTotals(d), { exercises: 2, sets: 3, reps: 30, volumeKg: 1120 })
+  assert.deepEqual(gymTotals(d), { exercises: 2, sets: 3, reps: 30, volumeKg: 1120, bodyweightMissing: false })
 })
 
 test('buildGymDetail returns null without active sets', () => {
@@ -94,7 +94,7 @@ test('repairGymDetail re-reads file-backed sessions only, and never Strava', asy
 
 // ---- Editing (issue #335) ----
 import {
-  blankSet, bestSet, buildSavePayload, copySet, estimate1RM, gymSummary, kgToUnit, replaceGymDetail, setVolume,
+  blankSet, bestSet, bodyweightPct, bodyKgFromHistory, setLoadKg, buildSavePayload, copySet, estimate1RM, gymSummary, kgToUnit, replaceGymDetail, setVolume,
   suggestExerciseNames, toEditable, unitToKg, fetchLastSessionSets, fetchExerciseNameHistory,
 } from '../gymDetail.js'
 
@@ -107,12 +107,58 @@ test('estimate1RM: Epley / Brzycki, estimate only within 1-12 reps', () => {
   assert.equal(estimate1RM(0, 5), null)
 })
 
-test('volume ignores bodyweight / assisted load; best set skips warm-ups', () => {
+test('volume without a body weight: bodyweight sets count the added weight, assisted sets nothing; best set skips warm-ups', () => {
   assert.equal(setVolume(blankSet({ reps: 5, weight_kg: 100 })), 500)
   assert.equal(setVolume(blankSet({ reps: 5, weight_kg: 20, load_mode: 'assisted' })), 0)
   const ex = { sets: [blankSet({ kind: 'warmup', reps: 5, weight_kg: 200 }), blankSet({ reps: 5, weight_kg: 100 }), blankSet({ reps: 3, weight_kg: 110 })] }
   assert.equal(bestSet(ex).set.weight_kg, 110)
-  assert.equal(gymSummary({ exercises: [{ sets: [blankSet({ reps: 10, weight_kg: 50 }), blankSet({ reps: 10, load_mode: 'bodyweight', weight_kg: 30 })] }] }).volumeKg, 500)
+  const t = gymSummary({ exercises: [{ sets: [blankSet({ reps: 10, weight_kg: 50 }), blankSet({ reps: 10, load_mode: 'bodyweight', weight_kg: 30 })] }] })
+  assert.equal(t.volumeKg, 800)
+  assert.equal(t.bodyweightMissing, true)
+})
+
+test('bodyweight volume: reps x (body weight x share + added); assisted subtracts; pure bodyweight counts body weight', () => {
+  // The reported session: squat with a 14 kg vest, 4 x 10 at 79 kg body weight -> 40 x 93 = 3720 kg.
+  const vest = { name: 'Dřep s vestou', sets: Array.from({ length: 4 }, () => blankSet({ reps: 10, weight_kg: 14, load_mode: 'bodyweight' })) }
+  assert.equal(gymSummary({ exercises: [vest], bodyKg: 79 }).volumeKg, 3720)
+  assert.equal(gymSummary({ exercises: [vest] }, { bodyKg: 79 }).volumeKg, 3720)
+  // Push-ups default to 65 % of body weight (Czech "kliky" too), own setting wins.
+  const pushups = { name: 'Kliky', sets: [blankSet({ reps: 10, load_mode: 'bodyweight' })] }
+  assert.equal(bodyweightPct(pushups), 65)
+  assert.equal(gymTotals({ exercises: [pushups] }, { bodyKg: 80 }).volumeKg, 520)
+  assert.equal(gymTotals({ exercises: [{ ...pushups, bodyweight_pct: 70 }] }, { bodyKg: 80 }).volumeKg, 560)
+  assert.equal(bodyweightPct({ name: 'Pull-up' }), 100)
+  assert.equal(bodyweightPct({ name: 'Something', catalogue: { name: 'Push-up' } }), 65)
+  assert.equal(bodyweightPct({ name: 'Knee push-ups' }), 50)
+  // Assisted pull-up with a 20 kg band: 80 - 20 = 60 kg per rep, never below zero.
+  assert.equal(setVolume(blankSet({ reps: 5, weight_kg: 20, load_mode: 'assisted' }), { bodyKg: 80, share: 1 }), 300)
+  assert.equal(setLoadKg(blankSet({ reps: 5, weight_kg: 90, load_mode: 'assisted' }), { bodyKg: 80 }), 0)
+  assert.equal(setLoadKg(blankSet({ reps: 5, weight_kg: 90 }), { bodyKg: 80 }), 90)
+  assert.equal(gymTotals({ exercises: [pushups] }, { bodyKg: 80 }).bodyweightMissing, false)
+})
+
+test('estimated 1RM of bodyweight + load sets uses the whole load', () => {
+  const ex = { name: 'Weighted pull-up', sets: [blankSet({ reps: 5, weight_kg: 20, load_mode: 'bodyweight' })] }
+  const best = bestSet(ex, 'epley', { bodyKg: 80 })
+  assert.equal(best.loadKg, 100)
+  assert.equal(best.e1rm, 116.7)
+  assert.equal(bestSet(ex).e1rm, 23.3) // no body weight known: added load only
+  assert.equal(bestSet({ sets: [blankSet({ reps: 5, weight_kg: 20, load_mode: 'assisted' })] }, 'epley', { bodyKg: 80 }).e1rm, 70)
+})
+
+test('body weight fallback: history entry valid on the date, else the earliest', () => {
+  const h = [{ effective_from: '2026-06-01', weight_kg: 78 }, { effective_from: '2026-01-01', weight_kg: 81 }]
+  assert.equal(bodyKgFromHistory(h, '2026-07-02'), 78)
+  assert.equal(bodyKgFromHistory(h, '2026-03-02'), 81)
+  assert.equal(bodyKgFromHistory(h, '2025-03-02'), 81)
+  assert.equal(bodyKgFromHistory([], '2025-03-02'), null)
+})
+
+test('editor payload keeps a valid body weight share and rejects one out of range', () => {
+  const ok = buildSavePayload([{ name: 'Push-up', bodyweight_pct: 64, sets: [blankSet({ reps: 10, load_mode: 'bodyweight' })] }])
+  assert.equal(ok.exercises[0].bodyweight_pct, 64)
+  assert.equal(buildSavePayload([{ name: 'Push-up', sets: [] }]).exercises[0].bodyweight_pct, null)
+  assert.match(buildSavePayload([{ name: 'Push-up', bodyweight_pct: 300, sets: [] }]).error, /share/)
 })
 
 test('kg / lb conversion round-trips for display', () => {

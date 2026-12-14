@@ -9,6 +9,7 @@ import { fieldsFor, isJump, isUnilateral } from '../lib/exerciseCatalogue'
 import ExercisePickerModal from './ExercisePickerModal'
 import {
   blankSet, buildSavePayload, copySet, estimate1RM, fetchExerciseNameHistory, fetchLastSessionSets, kgToUnit,
+  setLoadKg, bodyweightShare, fetchActivityBodyKg, defaultBodyweightPct, BODYWEIGHT_PCT_MIN, BODYWEIGHT_PCT_MAX,
   LOAD_MODE_LABELS, LOAD_MODES, saveGymSession, SET_KIND_LABELS, SET_KINDS, SIDES, suggestExerciseNames, toEditable,
   unitToKg, VELOCITY_FIELDS, parseDecimal, MAX_EXERCISES,
 } from '../lib/gymDetail'
@@ -57,6 +58,15 @@ function DecimalInput({ onValue, min, max, className, ...rest }) {
 }
 
 export default function GymSessionEditor({ client, activityId, ownerId, detail, unit, onUnit, onCancel, onSaved, canSuggest = true }) {
+  // Body weight for the e1RM column of bodyweight sets (loaded with the detail when the session already had some).
+  const [bodyKg, setBodyKg] = useState(detail?.bodyKg ?? null)
+  useEffect(() => {
+    let cancelled = false
+    if (!detail?.bodyKg && activityId) fetchActivityBodyKg(client, activityId).then((kg) => !cancelled && setBodyKg(kg)).catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [client, activityId, detail?.bodyKg])
   const [rows, setRows] = useState(() => {
     const r = toEditable(detail)
     return r.length ? r : [{ name: '', category: null, subtype: null, notes: null, catalogue_id: null, catalogue: null, sets: [blankSet()] }]
@@ -205,6 +215,17 @@ export default function GymSessionEditor({ client, activityId, ownerId, detail, 
             <input className={input} value={ex.notes || ''} maxLength={1000} placeholder="Exercise notes" aria-label="Exercise notes"
               onChange={(e) => change((r) => { r[i].notes = e.target.value; return r })} />
           )}
+          {ex.sets.some((s) => s.load_mode === 'bodyweight' || s.load_mode === 'assisted') && (
+            <label className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300" data-testid="gym-bw-share">
+              Body weight moved (%)
+              <span className="w-20">
+                <DecimalInput className={input} defaultValue={ex.bodyweight_pct ?? ''} key={`bw-${i}-${rev}`} aria-label="Share of body weight (%)"
+                  placeholder={String(defaultBodyweightPct(ex.catalogue?.name, ex.name) ?? 100)} min={BODYWEIGHT_PCT_MIN} max={BODYWEIGHT_PCT_MAX}
+                  onValue={(v) => change((r) => { r[i].bodyweight_pct = v; return r })} />
+              </span>
+              <span className="text-[11px] text-slate-500">Bodyweight sets count this share of your weight plus added weight (assisted: minus); e.g. push-up ~65.</span>
+            </label>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -255,7 +276,11 @@ export default function GymSessionEditor({ client, activityId, ownerId, detail, 
                       <td key={f.key} className="px-1 py-1"><DecimalInput className={input} defaultValue={s.metrics?.[f.key] ?? ''} key={`${f.key}-${j}-${ex.sets.length}-${rev}`} aria-label={f.label} min={f.min} max={f.max} onValue={(v) => setMetric(i, j, f.key, v)} /></td>
                     ))}
                     <td className="px-1 py-1 text-slate-400 whitespace-nowrap" title="Estimated 1RM (Epley)">
-                      {s.kind !== 'warmup' && s.load_mode === 'weighted' && estimate1RM(s.weight_kg, s.reps) != null ? `≈${kgToUnit(estimate1RM(s.weight_kg, s.reps), unit)}` : '–'}
+                      {(() => {
+                        if (s.kind === 'warmup' || (s.load_mode !== 'weighted' && !bodyKg)) return '–'
+                        const e = estimate1RM(setLoadKg(s, { bodyKg, share: bodyweightShare(ex) }), s.reps)
+                        return e != null ? `≈${kgToUnit(e, unit)}` : '–'
+                      })()}
                     </td>
                     <td className="px-1 py-1"><button type="button" className={small} onClick={() => removeSet(i, j)} aria-label={`Remove set ${j + 1}`}>✕</button></td>
                   </tr>
@@ -288,7 +313,7 @@ export default function GymSessionEditor({ client, activityId, ownerId, detail, 
           onConfirm={(list) => (picker.mode === 'change' ? changePicked(picker.index, list[0]) : addPicked(list))}
         />
       )}
-      <p className="text-xs text-slate-600 dark:text-slate-300">Weights are stored in kg; jump heights in cm. RPE 1-10 in steps of 0.5; RIR is optional. Estimated 1RM (Epley) is an estimate and ignores warm-ups.</p>
+      <p className="text-xs text-slate-600 dark:text-slate-300">Weights are stored in kg; jump heights in cm. RPE 1-10 in steps of 0.5; RIR is optional. Estimated 1RM (Epley) is an estimate and ignores warm-ups; for bodyweight sets it uses your body weight plus the added weight.</p>
     </section>
   )
 }

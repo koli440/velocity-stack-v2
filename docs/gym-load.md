@@ -1,6 +1,6 @@
 # Gym training load (prototype, issue #336)
 
-**Status: live (model version 1).** `src/lib/gymLoad.js` is the pure calculation; the load is computed on the server when a
+**Status: live (model version 3).** `src/lib/gymLoad.js` is the pure calculation; the load is computed on the server when a
 session is saved, stored as an ESTIMATE and counted in fitness / fatigue / form by default (per-rider toggle). `scripts/gym-load.mjs`
 still prints the breakdown for one session without storing anything.
 
@@ -56,8 +56,14 @@ Only above 12 reps *per side* is rep-implied intensity considered unreliable and
 
 `velocity_loss_pct >= 20` -> `velocity_loss_high:<exercise>` **flag** (fatigue marker), never extra load.
 
-**Dynamic / jump / bodyweight / unloaded sets** (load_mode bodyweight/assisted, no weight, or name matches
-jump|hop|bound|plyo|skip|throw|slam|sprint|burpee): fixed intensity 0.5 -> 0.25 stress per rep. Timed sets without reps use
+**Bodyweight / assisted sets (model 3)** with the rider's body weight known (`activities.weight_at_activity_kg`, else the
+weight history): load = body weight x share + weight_kg (assisted: - weight_kg), the same load as volume and e1RM
+(`gymDetail.setLoadKg`; share = `gym_exercises.bodyweight_pct`, else `BODYWEIGHT_DEFAULTS` such as push-up 65 %, else 100 %).
+Intensity = 0.5 x load / (body weight x share), clamped 0.30-0.80: a plain bodyweight set stays at 0.5, a 14 kg vest on 79 kg
+gives 0.59, a 20 kg band on an 80 kg pull-up 0.38. Source `bodyweight`. History and the rep ceiling are not used for them.
+
+**Dynamic / jump / unloaded sets** (no weight, bodyweight sets without a known body weight, or name matches
+jump|hop|bound|plyo|skip|throw|slam|sprint|burpee|výskok|skok): fixed intensity 0.5 -> 0.25 stress per rep. Timed sets without reps use
 duration/4 s as reps. Sets with neither are skipped (`set_skipped_no_reps`).
 
 **Density multiplier** = clamp(sqrt(workingSets per session minute / 0.2), 0.85, 1.15); needs session time >= 5 min.
