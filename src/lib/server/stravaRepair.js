@@ -9,6 +9,7 @@
 //    shared backfill budget by the provider.
 
 import { insertCurves } from './importActivity.js'
+import { computeSustainedCurves } from '../sustainedCurves.js'
 
 export const STRAVA_REPAIR_PER_RUN = 3
 const CURVE_SCAN_LIMIT = 200
@@ -71,7 +72,11 @@ export async function repairStravaActivities(service, { userId, provider, maxFet
       })
       const { error } = await service
         .from('activities')
-        .update({ time_series: analyzed.time_series, curves_data: analyzed.curves })
+        .update({
+          time_series: analyzed.time_series,
+          curves_data: analyzed.curves,
+          sustained_curves: computeSustainedCurves(analyzed.time_series),
+        })
         .eq('id', ride.id)
       if (error) throw new Error(error.message)
       await replaceCurves(service, ride.id, analyzed.curves)

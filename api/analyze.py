@@ -16,12 +16,13 @@ def compute_durational_curve(data_series, intervals):
     n = len(arr)
     curve = {}
     
+    # Rolling sums from one prefix sum: O(n) per window instead of O(n * window) with np.convolve
+    # (a 1 h window on a 3 h ride was ~39M multiply-adds per metric). Same values.
+    prefix = np.concatenate(([0.0], np.cumsum(arr)))
     for sec in intervals:
         if n < sec:
             continue
-        # Rolling sum via convolution
-        window = np.ones(sec)
-        rolling_sums = np.convolve(arr, window, mode='valid')
+        rolling_sums = prefix[sec:] - prefix[:-sec]
         max_avg = float(np.max(rolling_sums) / sec)
         
         # Key: 1s, 5s, 1m, 1h...
