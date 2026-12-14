@@ -9,7 +9,7 @@
 // that are also available under Node's `node --test`), so it can be exercised with fake
 // `analyzeFile`/`supabase` doubles in unit tests without a browser or network access.
 
-import { buildActivityInsert } from './activityRecord.js'
+import { buildActivityInsert, INSERTED_ACTIVITY_COLUMNS } from './activityRecord.js'
 import { prepareAnalysis } from './gymAnalysis.js'
 import { resolveRideType } from './sportType.js'
 import { saveGymDetail } from './gymDetail.js'
@@ -220,15 +220,16 @@ export async function importSingleFitFile({
       fallbackActivityDate,
     })
 
-    const { data: activity, error: insertError } = await supabase
+    const { data: inserted, error: insertError } = await supabase
       .from('activities')
       .insert(activityInsert)
-      .select()
+      .select(INSERTED_ACTIVITY_COLUMNS)
       .single()
 
     if (insertError) {
       return { fileName, status: 'error', error: insertError.message }
     }
+    const activity = { ...activityInsert, ...inserted }
 
     if (prepared.curves && Object.keys(prepared.curves).length > 0) {
       const curveRows = Object.entries(prepared.curves).map(([curveType, curveData]) => ({
