@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { buildActivityInsert } from '../lib/activityRecord'
+import { buildActivityInsert, INSERTED_ACTIVITY_COLUMNS } from '../lib/activityRecord'
 import { insertCurves } from '../lib/activityCurves'
 import { autoLinkActivity, localDayOf } from '../lib/plannedWorkouts'
 import { prepareAnalysis } from '../lib/gymAnalysis'
@@ -214,13 +214,14 @@ export default function FitUploader({
         weightHistory,
       })
 
-      const { data: activity, error: actError } = await supabase
+      const { data: inserted, error: actError } = await supabase
         .from('activities')
         .insert(activityRecord)
-        .select()
+        .select(INSERTED_ACTIVITY_COLUMNS)
         .single()
 
       if (actError) throw actError
+      const activity = { ...activityRecord, ...inserted }
 
       // 2. Write the curves into the activity_curves table (data column)
       const curvesError = await insertCurves(supabase, activity.id, prepared.curves)

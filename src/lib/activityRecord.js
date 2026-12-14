@@ -145,3 +145,10 @@ export function buildActivityInsert(summary = {}, meta = {}) {
     weight_at_activity_kg: Array.isArray(weightHistory) ? weightAt(weightHistory, activityDate) : null,
   }
 }
+
+/**
+ * Columns to read back after inserting an activity. Never `.select()` (all columns): that downloads the whole
+ * time_series again right after uploading it. Callers merge this row over the insert payload, so everything
+ * they read later (id, type, track, durations for auto-linking) is still there.
+ */
+export const INSERTED_ACTIVITY_COLUMNS = 'id, user_id, activity_date, activity_type, track_id, elapsed_time_s, moving_time_s, duration_sec'

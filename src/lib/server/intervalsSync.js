@@ -16,7 +16,7 @@ import { createGarminProviderForConnection } from './garminProvider.js'
 import { importActivity, loadImportProfile } from './importActivity.js'
 import { repairStravaActivities, STRAVA_REPAIR_PER_RUN } from './stravaRepair.js'
 import { repairGymDetail, GYM_REPAIR_PER_RUN } from './gymRepair.js'
-import { loadExistingActivityFingerprints } from '../activityDuplicates.js'
+import { loadFingerprintsFor } from '../activityDuplicates.js'
 import {
   selectNewRides,
   syncWindowStart,
@@ -134,11 +134,23 @@ export async function syncConnection(service, conn, deps = {}) {
   try {
     const provider = await createProvider({ athleteId: conn.external_athlete_id, apiKey: conn.api_key, accessToken: conn.access_token }, conn, service, deps)
     const isStrava = provider.source === 'strava'
-    const existing = await loadExistingActivityFingerprints(service, conn.user_id)
-    const profile = await loadImportProfile(service, conn.user_id)
+    // Loaded only when a listing has candidates, and only the rows that can match them: most runs find
+    // nothing new and used to read the rider's whole history plus profile/FTP/weight every 15 minutes.
+    const seen = [] // rides handled in this run (also skipped ones), so a later listing doesn't retry them
+    const known = async (rides) => {
+      if (!rides?.length) return seen
+      const rows = await loadFingerprintsFor(service, conn.user_id, {
+        source: provider.source,
+        externalIds: rides.map((r) => r?.id),
+        startTimes: rides.map((r) => r?.start_time),
+      })
+      return rows.concat(seen)
+    }
+    let profile = null
     const concurrency = deps.concurrency ?? (isStrava ? 1 : provider.source === 'wahoo' || provider.source === 'garmin' ? WAHOO_CONCURRENCY : INTERVALS_CONCURRENCY)
 
     const run = async (todo, limit) => {
+      if (todo.length && Math.max(0, limit) > 0 && !profile) profile = await loadImportProfile(service, conn.user_id)
       const outcome = await processRides(todo, {
         providerName,
         concurrency,
@@ -156,7 +168,7 @@ export async function syncConnection(service, conn, deps = {}) {
           }),
         onResult: (ride, value) => {
           if (!value) return
-          existing.push({ external_source: provider.source, external_id: String(ride.id) })
+          seen.push({ external_source: provider.source, external_id: String(ride.id) })
           if (value.status === 'imported') result.imported++
           else if (value.status === 'upgraded') result.upgraded++
           else result.skipped++
@@ -176,7 +188,7 @@ export async function syncConnection(service, conn, deps = {}) {
       provider.setPurpose?.('live')
       const oldest = syncWindowStart({ lastSyncedAt: conn.last_synced_at, backfillDays: conn.backfill_days, now: startedAt })
       const listed = await provider.listActivities({ oldest })
-      const todo = selectNewRides(listed, existing, provider.source)
+      const todo = selectNewRides(listed, await known(listed), provider.source)
       const outcome = await run(todo, maxFetches)
       forwardDone = outcome.handled === todo.length && !outcome.stop
     }
@@ -196,7 +208,7 @@ export async function syncConnection(service, conn, deps = {}) {
       while (!stopped && listings < MAX_BACKFILL_LISTINGS && Date.now() < deadline) {
         listings++
         const { rides, exhausted, nextBefore } = await provider.listWindow({ oldest, before: current })
-        const todo = selectNewRides(rides, existing, provider.source)
+        const todo = selectNewRides(rides, await known(rides), provider.source)
         if (!isStrava && listings === 1 && exhausted) progress.total = importedBefore + todo.length
         const left = Math.min(quota, maxFetches) - progress.handled
         const outcome = await run(todo, Math.max(0, left))

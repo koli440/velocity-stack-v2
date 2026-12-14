@@ -15,6 +15,8 @@
 
 const START_TIME_TOLERANCE_S = 5
 const DURATION_TOLERANCE_S = 5
+const FINGERPRINT_COLUMNS = 'id, file_sha256, start_time, elapsed_time_s, source, external_source, external_id'
+const ID_CHUNK = 200
 
 /**
  * @param {{ fileSha256?: string|null, startTime?: string|null, elapsedTimeS?: number|null }} candidate
@@ -66,7 +68,7 @@ export async function loadExistingActivityFingerprints(supabase, userId) {
   const base = () =>
     supabase
       .from('activities')
-      .select('id, file_sha256, start_time, elapsed_time_s, source, external_source, external_id')
+      .select(FINGERPRINT_COLUMNS)
       .eq('user_id', userId)
   const first = base()
   // PostgREST caps a response at 1000 rows by default, so page through everything.
@@ -84,6 +86,51 @@ export async function loadExistingActivityFingerprints(supabase, userId) {
     if (!data || data.length < PAGE) break
   }
   return all
+}
+
+
+/**
+ * Like loadExistingActivityFingerprints, but only the rows that can match the given candidates: the same
+ * external id from `source`, or a start time inside [earliest, latest candidate start] widened by the duplicate
+ * tolerance. planImport / selectNewRides give the same answer for those candidates as with the whole history,
+ * without reading every activity of the rider on each sync run and each imported ride.
+ *
+ * @param {import('@supabase/supabase-js').SupabaseClient} supabase
+ * @param {string} userId
+ * @param {{ source: string, externalIds?: Array<string|number>, startTimes?: Array<string|null> }} candidates
+ */
+export async function loadFingerprintsFor(supabase, userId, { source, externalIds = [], startTimes = [] } = {}) {
+  const base = () => supabase.from('activities').select(FINGERPRINT_COLUMNS).eq('user_id', userId)
+  const probe = base()
+  // Minimal clients (tests) without filters: the whole list is a superset, still correct.
+  if (typeof probe?.in !== 'function') {
+    const { data, error } = await probe
+    if (error) throw error
+    return data || []
+  }
+  const byId = new Map()
+  const add = (rows) => (rows || []).forEach((r) => byId.set(r.id, r))
+
+  const ids = [...new Set(externalIds.filter((x) => x != null && x !== '').map(String))]
+  for (let i = 0; i < ids.length; i += ID_CHUNK) {
+    const { data, error } = await base().eq('external_source', source).in('external_id', ids.slice(i, i + ID_CHUNK))
+    if (error) throw error
+    add(data)
+  }
+
+  const ms = startTimes.map((t) => (t ? Date.parse(t) : NaN)).filter(Number.isFinite)
+  if (ms.length) {
+    const lo = new Date(Math.min(...ms) - START_TIME_TOLERANCE_S * 1000).toISOString()
+    const hi = new Date(Math.max(...ms) + START_TIME_TOLERANCE_S * 1000).toISOString()
+    const PAGE = 1000
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await base().gte('start_time', lo).lte('start_time', hi).order('id').range(from, from + PAGE - 1)
+      if (error) throw error
+      add(data)
+      if (!data || data.length < PAGE) break
+    }
+  }
+  return [...byId.values()]
 }
 
 const SOURCE_PRIORITY = { intervals: 3, wahoo: 3, garmin: 3, strava: 2, partner: 2 }
