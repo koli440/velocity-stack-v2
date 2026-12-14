@@ -1,8 +1,12 @@
 // Profile images (issue #30). Files live in the public `avatars` bucket under
 // `<user_id>/`; the public URL is stored in profiles.avatar_url (see migration
-// 20261022000000_profile_images.sql). Images are uploaded as-is and cropped with CSS.
+// 20261022000000_profile_images.sql). Images are downscaled in the browser on upload and cropped with CSS.
+
+import { downscaleImage } from './imageResize.js'
 
 export const AVATAR_BUCKET = 'avatars'
+// Uploads are downscaled in the browser to this longest side before they are stored.
+export const AVATAR_MAX_DIMENSION = 512
 export const MAX_AVATAR_BYTES = 10 * 1024 * 1024
 export const ALLOWED_AVATAR_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/webp'])
 
@@ -34,9 +38,11 @@ export async function uploadAvatar(client, { userId, file }) {
   if (invalid) return { url: null, error: new Error(invalid) }
   if (!userId) return { url: null, error: new Error('Not signed in') }
 
-  const path = buildAvatarPath({ userId, mimeType: file.type })
+  const upload = await downscaleImage(file, AVATAR_MAX_DIMENSION)
+  const mimeType = upload.type || file.type
+  const path = buildAvatarPath({ userId, mimeType })
   const bucket = client.storage.from(AVATAR_BUCKET)
-  const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type, cacheControl: '3600' })
+  const { error: uploadError } = await bucket.upload(path, upload, { contentType: mimeType, cacheControl: '3600' })
   if (uploadError) return { url: null, error: uploadError }
 
   const { data } = bucket.getPublicUrl(path)

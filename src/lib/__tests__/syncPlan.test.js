@@ -98,3 +98,20 @@ test('syncConnection: a failing ride does not stop the others', async () => {
   assert.equal(out.imported, 1)
   assert.equal(svc.calls[0][1].p_fatal, false)
 })
+
+test('pickDueConnections polls riders without recent rides hourly, unless their history import is running', async () => {
+  const { pickDueConnections } = await import('../syncPlan.js')
+  const now = new Date('2026-12-14T12:00:00Z')
+  const ago = (min) => new Date(now.getTime() - min * 60000).toISOString()
+  const base = { status: 'active', api_key: 'k', external_athlete_id: 'a', last_synced_at: ago(30), backfill_complete: true }
+  const rows = [
+    { ...base, id: 'active', user_id: 'u1', last_attempt_at: ago(20) },
+    { ...base, id: 'idle-recent', user_id: 'u2', last_attempt_at: ago(20) },
+    { ...base, id: 'idle-old', user_id: 'u3', last_attempt_at: ago(70) },
+    { ...base, id: 'idle-backfill', user_id: 'u4', last_attempt_at: ago(20), backfill_complete: false },
+  ]
+  const ids = (opts) => pickDueConnections(rows, { now, ...opts }).map((r) => r.id).sort()
+  assert.deepEqual(ids({ activeUserIds: new Set(['u1']) }), ['active', 'idle-backfill', 'idle-old'])
+  // Without activity info (webhooks, chains, unknown) everyone keeps the normal interval.
+  assert.deepEqual(ids({}), ['active', 'idle-backfill', 'idle-old', 'idle-recent'])
+})

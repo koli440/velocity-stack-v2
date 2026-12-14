@@ -3,6 +3,8 @@
 // automatic: picked from the rider's id, so it stays the same on every visit.
 // Shapes are drawn in a 320x96 box (see RiderBanner).
 
+import { downscaleImage } from './imageResize.js'
+
 export const BANNER_W = 320
 export const BANNER_H = 96
 
@@ -144,6 +146,8 @@ export function bannerShapes(riderId, chosen) {
 // Own banner images: public `rider-banners` bucket under `<user_id>/`, URL in profiles.banner_url
 // (CHECK constraint in migration 20270205000000 accepts only the rider's own objects).
 export const BANNER_BUCKET = 'rider-banners'
+// Uploads are downscaled in the browser to this longest side before they are stored.
+export const BANNER_MAX_DIMENSION = 1600
 export const MAX_BANNER_BYTES = 5 * 1024 * 1024
 export const ALLOWED_BANNER_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/webp'])
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
@@ -180,9 +184,11 @@ export async function uploadBannerImage(client, { userId, file }) {
   const invalid = validateBannerFile(file)
   if (invalid) return { url: null, error: new Error(invalid) }
   if (!userId) return { url: null, error: new Error('Not signed in') }
-  const path = buildBannerPath({ userId, mimeType: file.type })
+  const upload = await downscaleImage(file, BANNER_MAX_DIMENSION)
+  const mimeType = upload.type || file.type
+  const path = buildBannerPath({ userId, mimeType })
   const bucket = client.storage.from(BANNER_BUCKET)
-  const { error: uploadError } = await bucket.upload(path, file, { contentType: file.type, cacheControl: '3600' })
+  const { error: uploadError } = await bucket.upload(path, upload, { contentType: mimeType, cacheControl: '3600' })
   if (uploadError) return { url: null, error: uploadError }
   const url = bucket.getPublicUrl(path).data?.publicUrl
   const { error } = await client.from('profiles').update({ banner_url: url }).eq('id', userId)
