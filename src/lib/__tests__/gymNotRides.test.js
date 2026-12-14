@@ -52,26 +52,13 @@ test('coach dashboard volume is rides only and reports gym separately', () => {
   assert.equal(weeklyVolume({ week_count: 2 }).gymSessions, 0)
 })
 
-function recorder(rows) {
+test('Strava repair looks up gaps with the ride-only RPCs', async () => {
   const calls = []
-  const q = {
-    select: () => q,
-    eq: (c, v) => (calls.push([c, v]), q),
-    is: () => q,
-    in: () => Promise.resolve({ data: [], error: null }),
-    order: () => q,
-    limit: () => Promise.resolve({ data: rows, error: null }),
-  }
-  return { calls, service: { from: () => q } }
-}
-
-test('Strava repair only looks at rides, never gym sessions', async () => {
-  const a = recorder([])
-  await findCurveGaps(a.service, 'u')
-  assert.ok(a.calls.some(([c, v]) => c === 'activity_type' && v === 'ride'))
-  const b = recorder([])
-  await findHeartrateGaps(b.service, 'u')
-  assert.ok(b.calls.some(([c, v]) => c === 'activity_type' && v === 'ride'))
+  const service = { rpc: (name, args) => (calls.push([name, args]), Promise.resolve({ data: [], error: null })) }
+  await findCurveGaps(service, 'u')
+  await findHeartrateGaps(service, 'u')
+  assert.deepEqual(calls.map(([n]) => n), ['strava_repair_curve_gaps', 'strava_repair_heartrate_gaps'])
+  assert.ok(calls.every(([, a]) => a.p_user_id === 'u'))
 })
 
 test('session search still finds gym sessions by title', () => {

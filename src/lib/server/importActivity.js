@@ -4,8 +4,8 @@
 // (activityDuplicates, resolveDuplicate for upgrade/skip) -> insert activities + activity_curves.
 // Used by the manual Intervals.icu modal (via /api/sync/intervals) and, later, background sync.
 
-import { buildActivityInsert } from '../activityRecord.js'
-import { findDuplicate, loadExistingActivityFingerprints, resolveDuplicate } from '../activityDuplicates.js'
+import { buildActivityInsert, INSERTED_ACTIVITY_COLUMNS } from '../activityRecord.js'
+import { findDuplicate, loadFingerprintsFor, resolveDuplicate } from '../activityDuplicates.js'
 import { ImportError, DUPLICATE_MESSAGE } from './importErrors.js'
 import { autoLinkActivity, dayOfLocalStamp } from '../plannedWorkouts.js'
 import { effectiveRideType, rideTypeHasGear, isKnownRideType } from '../rideType.js'
@@ -81,7 +81,11 @@ export async function importActivity({
 
   // Providers serving many apps (partner:<slug>) keep their ids apart per app; the rest use their source name.
   const externalSource = provider.externalSource || provider.source
-  const existing = await loadExistingActivityFingerprints(supabase, userId)
+  const existing = await loadFingerprintsFor(supabase, userId, {
+    source: externalSource,
+    externalIds: [externalId],
+    startTimes: [summary.start_time],
+  })
   const plan = planImport(
     {
       source: externalSource,
@@ -139,16 +143,17 @@ export async function importActivity({
   // Sets were looked for in this very file: the repair must not fetch it again.
   if (isGym) record.gym_detail_checked_at = new Date().toISOString()
 
-  const { data: activity, error: insertErr } = await supabase
+  const { data: inserted, error: insertErr } = await supabase
     .from('activities')
     .insert([record])
-    .select()
+    .select(INSERTED_ACTIVITY_COLUMNS)
     .single()
   if (insertErr) {
     // Lost a race / DB guard (trg_guard_activity_duplicate, uq_activities_user_external)
     if (insertErr.code === UNIQUE_VIOLATION) return { status: 'skipped', activity: null }
     throw new ImportError(insertErr.message, 500)
   }
+  const activity = { ...record, ...inserted }
 
   const curveErr = await insertCurves(supabase, activity.id, curves)
   if (curveErr) {

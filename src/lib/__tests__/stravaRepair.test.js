@@ -9,6 +9,11 @@ function fakeService({ rides = [], hrGaps = [], curveRows = [] } = {}) {
   const log = { inserts: [], deletes: [], updates: [] }
   const service = {
     log,
+    rpc: (name) =>
+      Promise.resolve({
+        data: name === 'strava_repair_heartrate_gaps' ? hrGaps : rides.filter((r) => !curveRows.some((c) => c.activity_id === r.id)),
+        error: null,
+      }),
     from(table) {
       const q = { table, filters: {} }
       const b = {

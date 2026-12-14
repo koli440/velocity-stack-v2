@@ -20,33 +20,21 @@ async function replaceCurves(service, activityId, curves) {
   if (err) throw new Error(`Saving curves failed: ${err.message}`)
 }
 
-/** Strava rides with a stored curves snapshot but no activity_curves rows. */
+/**
+ * Strava rides (newest CURVE_SCAN_LIMIT) with a stored curves snapshot but no activity_curves rows.
+ * One RPC (strava_repair_curve_gaps): only the gaps' snapshots leave the database.
+ */
 export async function findCurveGaps(service, userId, limit = CURVE_SCAN_LIMIT) {
-  const { data: rides, error } = await service
-    .from('activities')
-    .select('id, curves_data')
-    .eq('user_id', userId)
-    .eq('external_source', 'strava')
-    .eq('activity_type', 'ride')
-    .order('created_at', { ascending: false })
-    .limit(limit)
-  if (error || !rides?.length) return []
-  const { data: rows } = await service.from('activity_curves').select('activity_id').in('activity_id', rides.map((r) => r.id))
-  const have = new Set((rows || []).map((r) => r.activity_id))
-  return rides.filter((r) => !have.has(r.id) && r.curves_data && Object.keys(r.curves_data).length > 0)
+  const { data, error } = await service.rpc('strava_repair_curve_gaps', { p_user_id: userId, p_scan: limit })
+  return error ? [] : data || []
 }
 
-/** Strava rides whose time_series lacks the heartrate key, newest first. */
+/**
+ * Strava rides whose time_series lacks the heartrate key, newest first. The RPC (strava_repair_heartrate_gaps)
+ * is served by a partial index; filtering on time_series->heartrate through PostgREST read every stored ride.
+ */
 export async function findHeartrateGaps(service, userId, limit = STRAVA_REPAIR_PER_RUN) {
-  const { data, error } = await service
-    .from('activities')
-    .select('id, external_id, chainring, cog')
-    .eq('user_id', userId)
-    .eq('external_source', 'strava')
-    .eq('activity_type', 'ride')
-    .is('time_series->heartrate', null)
-    .order('created_at', { ascending: false })
-    .limit(limit)
+  const { data, error } = await service.rpc('strava_repair_heartrate_gaps', { p_user_id: userId, p_limit: limit })
   return error ? [] : data || []
 }
 
