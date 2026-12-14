@@ -11,6 +11,7 @@ import { zoneSignature } from './privacyZone.js'
 import { ftpAt } from './ftpHistory.js'
 import { weightAt } from './weightHistory.js'
 import { normalizeActivityType } from './activityType.js'
+import { computeSustainedCurves } from './sustainedCurves.js'
 
 /**
  * @param {object} summary - output of api/analyze.py's `analyze_fit_file().summary`
@@ -132,6 +133,9 @@ export function buildActivityInsert(summary = {}, meta = {}) {
     route_preview_zone: zoneSignature(privacyZone),
     power_preview: buildPowerPreview(timeSeries?.watts),
     curves_data: curvesData || {},
+    // Computed here, where the streams are already in memory: otherwise the activity page's backfill has to
+    // download and re-parse the whole time_series later (/api/activities/sustained-curves).
+    sustained_curves: computeSustainedCurves(timeSeries || {}),
     raw_file_url: rawFileUrl,
     file_sha256: fileSha256,
     processing_status: processingStatus,
