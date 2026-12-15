@@ -14,7 +14,7 @@ import { computeGymLoad, summarizeHistory, typicalGymHr, nameKey } from '../gymL
 import { fetchGymDetail } from '../gymDetail.js'
 
 /** Bump when gymLoad.js changes the numbers; an admin rescore then recomputes older rows. */
-export const GYM_LOAD_MODEL_VERSION = 2
+export const GYM_LOAD_MODEL_VERSION = 3
 export const BACKFILL_BATCH = 25
 const PAGE = 1000
 const IN_CHUNK = 200
@@ -112,6 +112,7 @@ export async function computeAndStoreGymLoad(client, activityId) {
   const { history, typicalHr } = await loadHistory(client, { userId: act.user_id, activityId, before: act.activity_date, nameKeys, catalogueIds })
   const result = computeGymLoad({
     exercises: detail.exercises,
+    bodyKg: detail.bodyKg ?? null,
     durationS: num(act.elapsed_time_s) ?? num(act.moving_time_s) ?? num(act.duration_sec),
     avgHr: num(act.avg_hr),
     history,

@@ -2,6 +2,7 @@
 // persisted power_preview, otherwise a distance / time / speed summary.
 import { powerPreviewSeries } from './powerPreview.js'
 import { formatSwimDistance, formatSwimPace } from './swim.js'
+import { bodyweightShare, setLoadKg } from './gymDetail.js'
 
 function formatTime(sec) {
   if (!sec) return null
@@ -43,14 +44,17 @@ function formatVolume(kg) {
  * Gym hero tiles: time, exercises, sets, volume (from the session's gym_sets rows, when readable)
  * plus kcal / avg HR when the activity has them. Tiles without a value are left out.
  * @param {object} act
- * @param {{ exercise_id?: string, set_type?: string, reps?: number|null, weight_kg?: number|string|null }[]} [sets]
+ * @param {{ exercise_id?: string, set_type?: string, reps?: number|null, weight_kg?: number|string|null, load_mode?: string, exercise_name?: string|null, bodyweight_pct?: number|null }[]} [sets]
  */
 export function gymSummaryMetrics(act, sets) {
   const active = (Array.isArray(sets) ? sets : []).filter((s) => s && (s.set_type ?? 'active') === 'active')
   const exercises = new Set(active.map((s) => s.exercise_id).filter(Boolean)).size
+  // Same volume as the session page: bodyweight sets count body weight x share (+ added / - assisted weight).
+  const bodyKg = Number(act?.weight_at_activity_kg) > 0 ? Number(act.weight_at_activity_kg) : null
   const volumeKg = active.reduce((sum, s) => {
     const reps = Number(s.reps)
-    const kg = Number(s.weight_kg)
+    const share = bodyweightShare({ name: s.exercise_name, bodyweight_pct: s.bodyweight_pct })
+    const kg = setLoadKg({ ...s, weight_kg: s.weight_kg == null ? null : Number(s.weight_kg) }, { bodyKg, share })
     return reps > 0 && kg > 0 ? sum + reps * kg : sum
   }, 0)
   const calories = Number(act?.calories)

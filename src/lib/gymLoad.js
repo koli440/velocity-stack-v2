@@ -11,10 +11,13 @@
 //   3. velocity - only with a per-exercise load-velocity profile (constants.velocityProfiles[name_key] = { v0, slope });
 //                 a fast set then lowers the rep ceiling (never raises it). No generic cross-exercise table: velocities
 //                 differ hugely by exercise (leg press ~0.2 m/s vs box squat ~0.55 m/s at similar effort).
+// Bodyweight / assisted sets (model 3): with the rider's body weight known, intensity = DYNAMIC_INTENSITY x
+// (load / body weight moved), so a 14 kg vest on a 79 kg squat raises it by ~18 % and an assisted set lowers it, while a
+// plain bodyweight set stays at the fixed DYNAMIC_INTENSITY (load = body weight x share +/- weight_kg, as volume and e1RM).
 // Velocity loss % is a fatigue FLAG, not extra load. A small clamped HR multiplier and a work-density multiplier
 // are applied to the session total.
 
-import { activeSets, estimate1RM } from './gymDetail.js'
+import { activeSets, estimate1RM, setLoadKg, bodyweightShare } from './gymDetail.js'
 
 export const GYM_LOAD_CONSTANTS = Object.freeze({
   /** Intensity exponent: stress grows faster than linearly with %1RM. */
@@ -26,6 +29,9 @@ export const GYM_LOAD_CONSTANTS = Object.freeze({
   INTENSITY_MAX: 1.05,
   /** Fixed intensity for dynamic / jump / bodyweight / unloaded sets (stress per rep = DYNAMIC_INTENSITY^K). */
   DYNAMIC_INTENSITY: 0.5,
+  /** Bodyweight / assisted sets with a known body weight: DYNAMIC_INTENSITY x load / (body weight x share), clamped. */
+  BODYWEIGHT_INTENSITY_MIN: 0.3,
+  BODYWEIGHT_INTENSITY_MAX: 0.8,
   /** Jump height (catalogue exercises with metrics.height_cm): intensity = DYNAMIC_INTENSITY x (1 + SLOPE x (h / REF - 1)), clamped. */
   HEIGHT_REF_CM: 50,
   HEIGHT_SLOPE: 0.3,
@@ -54,7 +60,7 @@ export const GYM_LOAD_CONSTANTS = Object.freeze({
 })
 
 const UNILATERAL_NAME = /lunge|split squat|step[- ]?up|bulgarian|single[- ]?leg|one[- ]?leg|pistol/i
-const DYNAMIC_NAME = /jump|hop|bound|plyo|skip|throw|slam|sprint|burpee/i
+const DYNAMIC_NAME = /jump|hop|bound|plyo|skip|throw|slam|sprint|burpee|výskok|skok/i
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
 const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -119,6 +125,7 @@ function setIntensity(set, hist, c, profile, reps) {
 /**
  * @param {object} p
  * @param {Array<{ name: string, name_key?: string, sets: object[] }>} p.exercises - shape of fetchGymDetail()
+ * @param {number|null} [p.bodyKg] - the rider's body weight (activity snapshot) for bodyweight / assisted sets
  * @param {number|null} [p.durationS] - session elapsed (or moving) time
  * @param {number|null} [p.avgHr]
  * @param {Record<string, {sessions:number, bestE1rm:number|null}>} [p.history] - summarizeHistory() of PRIOR sessions
@@ -126,7 +133,7 @@ function setIntensity(set, hist, c, profile, reps) {
  * @param {object} [p.constants] - overrides of GYM_LOAD_CONSTANTS (tuning / tests)
  * @returns {{ load: number, breakdown: object[], density: object, flags: string[], inputsUsed: object }}
  */
-export function computeGymLoad({ exercises = [], durationS = null, avgHr = null, history = {}, typicalHr = null, constants = {} } = {}) {
+export function computeGymLoad({ exercises = [], bodyKg = null, durationS = null, avgHr = null, history = {}, typicalHr = null, constants = {} } = {}) {
   const c = { ...GYM_LOAD_CONSTANTS, ...constants }
   const flags = []
   const breakdown = []
@@ -134,7 +141,8 @@ export function computeGymLoad({ exercises = [], durationS = null, avgHr = null,
   let workingSets = 0
   let workingTimeS = 0
   let restS = 0
-  const used = { history: false, reps: false, velocity: false, dynamic: false, height: false, hr: false, density: false }
+  const used = { history: false, reps: false, velocity: false, dynamic: false, height: false, hr: false, density: false, bodyweight: false }
+  const body = isNum(bodyKg) && bodyKg > 0 ? bodyKg : null
 
   for (const ex of exercises) {
     const key = keyOf(ex)
@@ -145,6 +153,7 @@ export function computeGymLoad({ exercises = [], durationS = null, avgHr = null,
     let wReps = 0
     let wIntensity = 0
     const sources = new Set()
+    const share = bodyweightShare(ex)
     const sets = ex.sets || []
     sets.forEach((s) => {
       if (s.set_type === 'rest') {
@@ -167,7 +176,14 @@ export function computeGymLoad({ exercises = [], durationS = null, avgHr = null,
       if (isNum(s.duration_s)) workingTimeS += s.duration_s
       let intensity
       let source
-      if (dynamic) {
+      const bodyMode = (s.load_mode || 'weighted') !== 'weighted'
+      if (bodyMode && body && !dynamicByName) {
+        // Bodyweight / assisted: scaled by the load relative to the body weight moved (vest up, band down).
+        const moved = body * share
+        intensity = clamp(c.DYNAMIC_INTENSITY * (setLoadKg(s, { bodyKg: body, share }) / moved), c.BODYWEIGHT_INTENSITY_MIN, c.BODYWEIGHT_INTENSITY_MAX)
+        source = 'bodyweight'
+        used.bodyweight = true
+      } else if (dynamic) {
         if (dynamicByName && loadedKg(s) > 0 && cat?.movement_type !== 'jump') flags.push(`dynamic_with_weight:${ex.name}`)
         intensity = c.DYNAMIC_INTENSITY
         const h = s.metrics?.height_cm
@@ -228,6 +244,6 @@ export function computeGymLoad({ exercises = [], durationS = null, avgHr = null,
     breakdown,
     density,
     flags: [...new Set(flags)],
-    inputsUsed: { ...used, hrMultiplier, rawStress: round(rawStress), scale: c.SCALE, rpe: false },
+    inputsUsed: { ...used, hrMultiplier, rawStress: round(rawStress), scale: c.SCALE, rpe: false, bodyKg: body },
   }
 }

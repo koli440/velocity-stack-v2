@@ -379,11 +379,11 @@ const SET_PROPS = {
   rir: { type: 'number', minimum: 0, maximum: 10, description: 'Reps in reserve, 0-10 in steps of 0.5' },
   tempo: { type: 'string', description: 'e.g. 3-1-1-0' },
   side: { type: 'string', enum: ['left', 'right'] },
-  load_mode: { type: 'string', enum: ['weighted', 'bodyweight', 'assisted'], description: 'Default weighted' },
+  load_mode: { type: 'string', enum: ['weighted', 'bodyweight', 'assisted'], description: 'Default weighted. bodyweight: load = body weight (x bodyweight_pct) + weight_kg; assisted: body weight (x bodyweight_pct) - weight_kg' },
   notes: { type: 'string', maxLength: 500 },
 }
 const PLANNED_SET_PROPS = { ...SET_PROPS, reps_max: { type: 'integer', minimum: 1, description: 'Upper end of a rep range (reps 8 + reps_max 10 = 8-10 reps)' } }
-const exercisesSchema = (setProps, description) => ({
+const exercisesSchema = (setProps, description, exerciseProps = {}) => ({
   type: 'array',
   maxItems: 100,
   description,
@@ -392,6 +392,7 @@ const exercisesSchema = (setProps, description) => ({
     properties: {
       name: { type: 'string', maxLength: 120, description: 'e.g. Back squat' },
       notes: { type: 'string', maxLength: 1000 },
+      ...exerciseProps,
       sets: {
         description: 'Either the list of sets, or a number of identical sets described by the set fields on the exercise (e.g. {"name": "Back squat", "sets": 3, "reps": 5, "weight_kg": 100}). Set fields on the exercise are defaults for every set.',
         type: ['integer', 'array'],
@@ -626,7 +627,12 @@ export const TOOLS = {
       type: 'object',
       properties: {
         activity_id: { type: 'string', description: 'Gym activity id' },
-        exercises: exercisesSchema(SET_PROPS, 'All exercises of the session in order, each with its sets.'),
+        exercises: exercisesSchema(SET_PROPS, 'All exercises of the session in order, each with its sets.', {
+          bodyweight_pct: {
+            type: 'number', minimum: 5, maximum: 150,
+            description: 'Share of body weight that bodyweight / assisted sets of this exercise move, in % (push-up ~65, pull-up / squat 100). Omit for the default (known partial exercises such as push-ups and sit-ups have one, else 100).',
+          },
+        }),
       },
       required: ['activity_id', 'exercises'],
       additionalProperties: false,

@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
-  activeSets, bestSet, fetchGymDetail, fetchGymEditStamp, gymSummary, restAfter, SET_KIND_LABELS,
+  activeSets, bestSet, bodyweightPct, fetchGymDetail, fetchGymEditStamp, gymSummary, restAfter, SET_KIND_LABELS,
   VELOCITY_FIELDS, kgToUnit,
 } from '../lib/gymDetail'
 import { formatElapsed } from '../lib/activityStreams'
@@ -89,6 +89,11 @@ export default function GymSessionSection({ client, activityId, ownerId, coachCo
             {totals.exercises} exercises · {totals.sets} sets · {totals.reps} reps
             {totals.volumeKg > 0 ? ` · ${Math.round(kgToUnit(totals.volumeKg, unit)).toLocaleString()} ${unit} volume` : ''}
           </p>
+          {totals.bodyweightMissing && (
+            <p className="w-full text-[11px] text-slate-500 dark:text-slate-400" data-testid="gym-bw-missing">
+              Add your body weight in Settings to count bodyweight sets fully; for now they count their added weight only.
+            </p>
+          )}
           {canEdit && (
             <button type="button" onClick={() => setEditing(true)} data-testid="gym-edit" className="min-h-[44px] lg:min-h-0 px-4 py-1 rounded-lg bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950 text-xs font-black uppercase">
               Edit
@@ -103,14 +108,23 @@ export default function GymSessionSection({ client, activityId, ownerId, coachCo
         </p>
       )}
       {detail.exercises.map((ex) => {
-        const best = bestSet(ex)
+        const best = bestSet(ex, 'epley', { bodyKg: detail.bodyKg })
+        const usesBody = ex.sets.some((s) => s.set_type !== 'rest' && (s.load_mode === 'bodyweight' || s.load_mode === 'assisted'))
+        const bestMode = best?.set.load_mode
+        const bestHow = bestMode === 'bodyweight' ? ` (BW${best.set.weight_kg ? ` + ${fmtW(best.set.weight_kg, unit)}` : ''})`
+          : bestMode === 'assisted' ? ` (BW − ${fmtW(best.set.weight_kg || 0, unit)})` : ''
         return (
         <div key={ex.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
           <div className="px-4 py-2 bg-slate-50 dark:bg-slate-900/60 flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-sm font-black text-slate-800 dark:text-slate-100">{ex.name}</span>
+            <span className="text-sm font-black text-slate-800 dark:text-slate-100">
+              {ex.name}
+              {usesBody && bodyweightPct(ex) !== 100 && (
+                <span className="ml-2 text-[10px] font-bold text-slate-500" title="Share of body weight this exercise moves (volume and 1RM)">{bodyweightPct(ex)} % BW</span>
+              )}
+            </span>
             {best && (
               <span className="text-xs font-bold text-slate-600 dark:text-slate-300" data-testid="gym-best">
-                Best set {best.set.reps} × {fmtW(best.set.weight_kg, unit)} · est. 1RM ≈ {fmtW(best.e1rm, unit)}
+                Best set {best.set.reps} × {fmtW(best.loadKg, unit)}{bestHow} · est. 1RM ≈ {fmtW(best.e1rm, unit)}
               </span>
             )}
           </div>
