@@ -19,6 +19,8 @@ import {
   isRevokedGrant,
   parseRateLimit,
   stravaStreamsToList,
+  stravaStreamSpan,
+  MAX_STREAM_SPAN_S,
   tokenNeedsRefresh,
   tokensToColumns,
 } from '../strava.js'
@@ -260,6 +262,14 @@ export function createStravaProvider({ accessToken, fetchImpl = fetch, budget = 
       const id = String(externalId)
       const streamsRes = await get(`/activities/${encodeURIComponent(id)}/streams?keys=${STRAVA_STREAM_KEYS}&key_by_type=true`)
       const streams = streamsRes.ok ? await streamsRes.json() : null
+      const span = stravaStreamSpan(streams)
+      if (span != null && span > MAX_STREAM_SPAN_S) {
+        // Usually a clock jump in the recording: resampling it to 1 Hz would run the function out of memory.
+        throw new ImportError(
+          `Strava activity ${id} spans ${Math.round(span / 86400)} days between its first and last sample, too long to import.`,
+          413
+        )
+      }
       const analyzed = analyzeStreams(stravaStreamsToList(streams), gearing)
       if (!analyzed) throw new ImportError(`No stream data is available in Strava for ride ${id}.`, 404)
       return analyzed
@@ -304,7 +314,7 @@ export function createStravaProvider({ accessToken, fetchImpl = fetch, budget = 
         try {
           analyzed = await this.analyzeStreamsFor(id, gearing)
         } catch (e) {
-          if (!(e instanceof ImportError) || e.status !== 404) throw e
+          if (!(e instanceof ImportError) || (e.status !== 404 && e.status !== 413)) throw e
         }
         const meta = gymSummaryFromMeta({
           startTime: detail.start_date || null,
@@ -331,7 +341,7 @@ export function createStravaProvider({ accessToken, fetchImpl = fetch, budget = 
         try {
           analyzed = await this.analyzeStreamsFor(id, gearing)
         } catch (e) {
-          if (!(e instanceof ImportError) || e.status !== 404) throw e
+          if (!(e instanceof ImportError) || (e.status !== 404 && e.status !== 413)) throw e
         }
         const meta = gymSummaryFromMeta({
           startTime: detail.start_date || null,

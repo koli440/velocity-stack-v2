@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   signState, verifyState, buildAuthorizeUrl, hasRequiredScope, tokenNeedsRefresh, tokensToColumns, isRevokedGrant,
-  isStravaRide, filterStravaRides, resampleToSeconds, stravaStreamsToList, afterEpoch, parseWebhookEvent,
+  isStravaRide, filterStravaRides, resampleToSeconds, stravaStreamsToList, stravaStreamSpan, MAX_STREAM_SPAN_S, afterEpoch, parseWebhookEvent,
   validateSubscriptionRequest, parseRateLimit, isRateLimitNear, isStravaConfigured,
 } from '../strava.js'
 import { analyzeStreams } from '../streamAnalysis.js'
@@ -221,4 +221,27 @@ test('webhook: activity create triggers a sync once; unknown athletes and delete
   assert.deepEqual(triggered, ['u1'])
   assert.equal((await handleStravaEvent(service, { ...ev, aspect_type: 'delete' }, { triggerSync })).handled, 'ignored')
   assert.equal(triggered.length, 1)
+})
+
+test('a Strava recording whose clock jumps years is refused instead of resampled (out of memory)', async () => {
+  const detail = { id: 9, name: 'Broken clock', sport_type: 'Ride', start_date: '2021-07-01T08:00:00Z', elapsed_time: 3600 }
+  // Two samples ~3 years apart: a 1 Hz grid would need ~95 million slots per stream.
+  const streams = { time: { data: [0, 1, 95000000] }, watts: { data: [100, 100, 100] } }
+  const fetchImpl = async (url) => new Response(JSON.stringify(String(url).includes('/streams') ? streams : detail))
+  await assert.rejects(createStravaProvider({ accessToken: 't', fetchImpl }).fetchActivity(9, {}), { status: 413 })
+  assert.equal(stravaStreamSpan(streams), 95000000)
+  assert.equal(stravaStreamSpan({ time: { data: [0, MAX_STREAM_SPAN_S] } }), MAX_STREAM_SPAN_S)
+  assert.equal(stravaStreamSpan(null), null)
+  // A walk (summary sport) with such streams still imports from the list fields.
+  const walkFetch = async (url) =>
+    new Response(JSON.stringify(String(url).includes('/streams') ? streams : { ...detail, sport_type: 'Walk', moving_time: 3000 }))
+  const walk = await createStravaProvider({ accessToken: 't', fetchImpl: walkFetch }).fetchActivity(9, {})
+  assert.equal(walk.activityType, 'other')
+})
+
+test('analyzeStreams handles rides longer than ~33 h at 1 Hz (no Math.max spread overflow)', () => {
+  const n = 200000
+  const out = analyzeStreams([{ type: 'watts', data: Array.from({ length: n }, (_, i) => (i === 5 ? 900 : 150)) }, { type: 'heartrate', data: new Array(n).fill(130) }])
+  assert.equal(out.summary.max_power_w, 900)
+  assert.equal(out.summary.max_hr, 130)
 })

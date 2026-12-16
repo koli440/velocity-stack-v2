@@ -62,8 +62,10 @@ export function computeElevationChanges(altitudeStream) {
 
 function getMax(arr) {
   if (!arr || !Array.isArray(arr) || arr.length === 0) return null
-  const valid = arr.filter((v) => typeof v === 'number' && !isNaN(v))
-  return valid.length > 0 ? Math.max(...valid) : null
+  // A loop, not Math.max(...arr): spreading more than ~120k values (a ride over ~33 h at 1 Hz) overflows the stack.
+  let max = null
+  for (const v of arr) if (typeof v === 'number' && !isNaN(v) && (max === null || v > max)) max = v
+  return max
 }
 
 /**
