@@ -163,6 +163,22 @@ export function filterStravaActivities(activities) {
   })
 }
 
+// Longest recording (first to last sample of the time stream) that is resampled to 1 Hz. The grid has one slot
+// per second of the span, so a recording with a clock jump (years between two samples) would allocate hundreds
+// of millions of slots and kill the function (out of memory). Real multi-day events stay well under this.
+export const MAX_STREAM_SPAN_S = 7 * 86400
+
+/** Seconds from the first to the last sample of a Strava streams payload (null without a time stream). */
+export function stravaStreamSpan(streams) {
+  const byType = Array.isArray(streams)
+    ? Object.fromEntries(streams.filter((s) => s?.type).map((s) => [s.type, s]))
+    : streams || {}
+  const time = byType.time?.data
+  if (!Array.isArray(time) || !time.length) return null
+  const span = Number(time[time.length - 1]) - Number(time[0])
+  return Number.isFinite(span) ? span : Infinity
+}
+
 /** Forward-fill a sparse (time-indexed) series onto a 1 Hz grid so analysis can assume 1 sample/s. */
 export function resampleToSeconds(time, data) {
   if (!Array.isArray(time) || !Array.isArray(data) || !time.length) return Array.isArray(data) ? data : []
