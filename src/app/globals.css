@@ -18,15 +18,15 @@ body {
   html[data-glass="on"] .glass-dense,
   html[data-glass="on"] .glass-modal,
   html[data-glass="on"] .glass-nav {
-    -webkit-backdrop-filter: blur(24px) saturate(1.5);
-    backdrop-filter: blur(24px) saturate(1.5);
-    border-color: rgba(255, 255, 255, 0.28);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 32px rgba(15, 23, 42, 0.18);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    backdrop-filter: blur(30px) saturate(1.8);
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow: inset 0 1px 0 #ffffff, 0 14px 40px rgba(30, 58, 138, 0.16);
   }
 
-  html[data-glass="on"] .glass-card { background-color: rgba(255, 255, 255, 0.3); }
-  html[data-glass="on"] .glass-dense { background-color: rgba(255, 255, 255, 0.6); }
-  html[data-glass="on"] .glass-nav { background-color: rgba(255, 255, 255, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+  html[data-glass="on"] .glass-card { background-color: rgba(255, 255, 255, 0.62); }
+  html[data-glass="on"] .glass-dense { background-color: rgba(255, 255, 255, 0.72); }
+  html[data-glass="on"] .glass-nav { background-color: rgba(246, 249, 255, 0.74); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
   html[data-glass="on"] .glass-modal {
     background-color: rgba(255, 255, 255, 0.5);
     -webkit-backdrop-filter: blur(32px) saturate(1.5);
@@ -37,32 +37,49 @@ body {
   html.dark[data-glass="on"] .glass-dense,
   html.dark[data-glass="on"] .glass-modal,
   html.dark[data-glass="on"] .glass-nav {
-    border-color: rgba(255, 255, 255, 0.16);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 8px 32px rgba(0, 0, 0, 0.4);
+    border-color: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 40px rgba(0, 0, 0, 0.45);
   }
 
-  html.dark[data-glass="on"] .glass-card { background-color: rgba(21, 29, 42, 0.3); }
-  html.dark[data-glass="on"] .glass-dense { background-color: rgba(21, 29, 42, 0.62); }
-  html.dark[data-glass="on"] .glass-nav { background-color: rgba(21, 29, 42, 0.6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+  html.dark[data-glass="on"] .glass-card { background-color: rgba(15, 23, 42, 0.6); }
+  html.dark[data-glass="on"] .glass-dense { background-color: rgba(15, 23, 42, 0.7); }
+  html.dark[data-glass="on"] .glass-nav { background-color: rgba(8, 13, 26, 0.66); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18); }
   html.dark[data-glass="on"] .glass-modal { background-color: rgba(21, 29, 42, 0.5); }
+  /* Sticky glass bars (e.g. the calendar week header) sit over scrolling content: keep them near-opaque. */
+  html[data-glass="on"] .sticky.glass-dense { background-color: rgba(246, 249, 255, 0.95); }
+  html.dark[data-glass="on"] .sticky.glass-dense { background-color: rgba(11, 17, 32, 0.94); }
 
   /* Site-wide glass: every solid surface that uses the standard card/tile classes
      (not only .glass-card) picks up the liquid-glass look while the toggle is on. */
   html[data-glass="on"] :is(.bg-white, .dark\:bg-surface-darkCard, .bg-slate-50, .bg-slate-100):not(.rounded-full, .glass-popover, .glass-card, .glass-dense, .glass-modal, .glass-nav, .bg-white\/25, .bg-white\/15, .bg-white\/50, .bg-white\/80) {
-    -webkit-backdrop-filter: blur(20px) saturate(1.5);
-    backdrop-filter: blur(20px) saturate(1.5);
-    background-color: rgba(255, 255, 255, 0.3);
-    border-color: rgba(255, 255, 255, 0.28);
+    -webkit-backdrop-filter: blur(30px) saturate(1.8);
+    backdrop-filter: blur(30px) saturate(1.8);
+    background-color: rgba(255, 255, 255, 0.62);
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow: inset 0 1px 0 #ffffff, 0 14px 40px rgba(30, 58, 138, 0.16);
   }
   html[data-glass="on"] :is(.bg-slate-50, .bg-slate-100):not(.rounded-full, .glass-popover, .glass-card, .glass-dense, .glass-modal, .glass-nav) {
-    background-color: rgba(255, 255, 255, 0.22);
+    background-color: rgba(255, 255, 255, 0.5);
   }
   html.dark[data-glass="on"] :is(.bg-white, .dark\:bg-surface-darkCard, .bg-slate-50, .bg-slate-100, .dark\:bg-slate-900, .dark\:bg-slate-800, .dark\:bg-slate-950):not(.rounded-full, .glass-popover, .glass-card, .glass-dense, .glass-modal, .glass-nav, .bg-white\/25, .bg-white\/15, .bg-white\/50, .bg-white\/80) {
-    background-color: rgba(21, 29, 42, 0.3);
-    border-color: rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(30px) saturate(1.7);
+    backdrop-filter: blur(30px) saturate(1.7);
+    background-color: rgba(15, 23, 42, 0.6);
+    border-color: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 40px rgba(0, 0, 0, 0.45);
   }
   html.dark[data-glass="on"] :is(.bg-slate-50, .bg-slate-100, .dark\:bg-slate-900, .dark\:bg-slate-800, .dark\:bg-slate-950):not(.rounded-full, .glass-popover, .glass-card, .glass-dense, .glass-modal, .glass-nav) {
-    background-color: rgba(255, 255, 255, 0.07);
+    background-color: rgba(255, 255, 255, 0.06);
+  }
+  /* A surface inside a glass card is a flat inner plate: no second blur, no shadow. */
+  html[data-glass="on"] :is(.bg-white, .dark\:bg-surface-darkCard, .glass-card, .glass-dense) :is(.bg-white, .dark\:bg-surface-darkCard):not(.rounded-full, .glass-popover, .glass-card, .glass-dense, .glass-modal, .glass-nav, .sticky, .bg-white\/25, .bg-white\/15, .bg-white\/50, .bg-white\/80) {
+    background-color: rgba(255, 255, 255, 0.5);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  html.dark[data-glass="on"] :is(.bg-white, .dark\:bg-surface-darkCard, .glass-card, .glass-dense) :is(.bg-white, .dark\:bg-surface-darkCard):not(.rounded-full, .glass-popover, .glass-card, .glass-dense, .glass-modal, .glass-nav, .sticky, .bg-white\/25, .bg-white\/15, .bg-white\/50, .bg-white\/80) {
+    background-color: rgba(255, 255, 255, 0.06);
   }
   /* Dropdowns, popovers and modal panels stay near-opaque so text is always readable. */
   html[data-glass="on"] :is(.glass-popover, .fixed.inset-0 > :is(.bg-white, .dark\:bg-surface-darkCard)) {
@@ -85,7 +102,7 @@ body {
     color: #334155;
   }
   html.dark[data-glass="on"] :is(.bg-white, .dark\:bg-surface-darkCard) :is(.text-slate-400, .text-slate-500) {
-    color: #cbd5e1;
+    color: #c3cedc;
   }
 
   /* Tinted text so secondary copy keeps its contrast over the photo. */
@@ -102,11 +119,120 @@ body {
     color: #f8fafc;
   }
   html.dark[data-glass="on"] :is(.glass-card, .glass-dense, .glass-modal, .glass-nav) :is(.text-slate-400, .text-slate-500) {
-    color: #cbd5e1;
+    color: #c3cedc;
   }
   html.dark[data-glass="on"] :is(.glass-card, .glass-dense, .glass-modal, .glass-nav) :is(.text-slate-300, .dark\:text-slate-300, .dark\:text-slate-400, .text-slate-600, .text-slate-700, .dark\:text-slate-200) {
     color: #e2e8f0;
   }
+
+  /* Top bar of the app shell (bg-white/60) as glass too. */
+  html[data-glass="on"] .app-shell-root header {
+    background-color: rgba(246, 249, 255, 0.74);
+    -webkit-backdrop-filter: blur(30px) saturate(1.7);
+    backdrop-filter: blur(30px) saturate(1.7);
+  }
+  html.dark[data-glass="on"] .app-shell-root header {
+    background-color: rgba(8, 13, 26, 0.66);
+  }
+
+  /* Readability (design refresh "Night Glass", Dec 2026). Light theme: coloured and grey text
+     one step darker so it holds AA contrast on frosted glass over the photo. */
+  html:not(.dark)[data-glass="on"] .text-slate-400 { color: #475569; }
+  html:not(.dark)[data-glass="on"] .text-slate-500 { color: #334155; }
+  html:not(.dark)[data-glass="on"] .text-slate-600 { color: #1e293b; }
+  html:not(.dark)[data-glass="on"] .text-gray-400 { color: #475569; }
+  html:not(.dark)[data-glass="on"] .text-gray-500 { color: #334155; }
+  html:not(.dark)[data-glass="on"] .text-emerald-400 { color: #047857; }
+  html:not(.dark)[data-glass="on"] .text-emerald-500 { color: #047857; }
+  html:not(.dark)[data-glass="on"] .text-emerald-600 { color: #046c4e; }
+  html:not(.dark)[data-glass="on"] .text-green-500 { color: #15803d; }
+  html:not(.dark)[data-glass="on"] .text-green-600 { color: #166534; }
+  html:not(.dark)[data-glass="on"] .text-sky-400 { color: #075985; }
+  html:not(.dark)[data-glass="on"] .text-sky-500 { color: #0369a1; }
+  html:not(.dark)[data-glass="on"] .text-sky-600 { color: #075985; }
+  html:not(.dark)[data-glass="on"] .text-blue-500 { color: #1d4ed8; }
+  html:not(.dark)[data-glass="on"] .text-blue-600 { color: #1e40af; }
+  html:not(.dark)[data-glass="on"] .text-purple-400 { color: #7e22ce; }
+  html:not(.dark)[data-glass="on"] .text-purple-500 { color: #7e22ce; }
+  html:not(.dark)[data-glass="on"] .text-purple-600 { color: #6b21a8; }
+  html:not(.dark)[data-glass="on"] .text-violet-400 { color: #6d28d9; }
+  html:not(.dark)[data-glass="on"] .text-violet-500 { color: #6d28d9; }
+  html:not(.dark)[data-glass="on"] .text-violet-600 { color: #5b21b6; }
+  html:not(.dark)[data-glass="on"] .text-orange-400 { color: #c2410c; }
+  html:not(.dark)[data-glass="on"] .text-orange-500 { color: #c2410c; }
+  html:not(.dark)[data-glass="on"] .text-orange-600 { color: #9a3412; }
+  html:not(.dark)[data-glass="on"] .text-amber-500 { color: #b45309; }
+  html:not(.dark)[data-glass="on"] .text-amber-600 { color: #92400e; }
+  html:not(.dark)[data-glass="on"] .text-rose-400 { color: #be123c; }
+  html:not(.dark)[data-glass="on"] .text-rose-500 { color: #be123c; }
+  html:not(.dark)[data-glass="on"] .text-rose-600 { color: #9f1239; }
+  html:not(.dark)[data-glass="on"] .text-red-400 { color: #b91c1c; }
+  html:not(.dark)[data-glass="on"] .text-red-500 { color: #b91c1c; }
+  html:not(.dark)[data-glass="on"] .text-red-600 { color: #991b1b; }
+  html:not(.dark)[data-glass="on"] .text-pink-500 { color: #be185d; }
+  html:not(.dark)[data-glass="on"] .text-teal-500 { color: #0f766e; }
+  html:not(.dark)[data-glass="on"] .text-teal-600 { color: #115e59; }
+  html:not(.dark)[data-glass="on"] .text-cyan-500 { color: #0e7490; }
+  html:not(.dark)[data-glass="on"] .text-yellow-500 { color: #a16207; }
+  html:not(.dark)[data-glass="on"] .text-yellow-600 { color: #854d0e; }
+  html:not(.dark)[data-glass="on"] .text-indigo-500 { color: #4338ca; }
+  html:not(.dark)[data-glass="on"] .text-fuchsia-500 { color: #a21caf; }
+  html:not(.dark)[data-glass="on"] .text-lime-600 { color: #4d7c0f; }
+  /* ...but light text again inside the dark chart headers of ride cards. */
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-emerald-"] { color: #6ee7b7; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-sky-"] { color: #7dd3fc; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-blue-"] { color: #93c5fd; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-purple-"] { color: #d8b4fe; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-violet-"] { color: #c4b5fd; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-orange-"] { color: #fdba74; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-amber-"] { color: #fcd34d; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-rose-"] { color: #fda4af; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-red-"] { color: #fca5a5; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-teal-"] { color: #5eead4; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-indigo-"] { color: #a5b4fc; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) [class*="text-yellow-"] { color: #fde047; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"], .bg-slate-900) :is([class*="text-slate"], [class*="text-gray"]) { color: #e2e8f0; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"]) .recharts-text { fill: #f1f5f9; }
+  html[data-glass="on"] main :is([class*="to-slate-900"], [class*="to-slate-950"]) .recharts-cartesian-axis-tick-value { font-size: 11px; font-weight: 600; }
+  html:not(.dark)[data-glass="on"] .recharts-polar-angle-axis-tick-value { fill: #334155; }
+  html.dark[data-glass="on"] .recharts-polar-angle-axis-tick-value { fill: #cbd5e1; }
+  /* Numbers coloured inline (fitness/fatigue/form) */
+  html:not(.dark)[data-glass="on"] main dd[style*="color"] { filter: brightness(0.68) saturate(1.3); }
+  html.dark[data-glass="on"] main dd[style*="color"] { filter: brightness(1.25); }
+
+  /* Tinted info panels (bg-*-500/10) get a glass plate under the tint so the photo can't show through. */
+  html:not(.dark)[data-glass="on"] main [class*="-500/10"]:not(.bg-white, .rounded-full) {
+    background-image: linear-gradient(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.72));
+    -webkit-backdrop-filter: blur(24px) saturate(1.3);
+    backdrop-filter: blur(24px) saturate(1.3);
+  }
+  html.dark[data-glass="on"] main [class*="-500/10"]:not(.rounded-full) {
+    background-image: linear-gradient(rgba(15, 23, 42, 0.62), rgba(15, 23, 42, 0.62));
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+  }
+
+  /* Small text links that sit straight on the photo get a frosted pill. */
+  html:not(.dark)[data-glass="on"] main :is(a, button).text-xs.font-bold:not([class*="bg-"]):not(.bg-white *) {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  /* Page titles on the photo: soft halo in light, shadow in dark. */
+  html:not(.dark)[data-glass="on"] main :is(div, header, section):has(> h1):not(:is(.bg-white, .glass-card, .glass-dense, .glass-modal) *):not(:has(.bg-white)) :is(h1, p, span, a) { text-shadow: 0 0 14px rgba(255, 255, 255, 0.95), 0 0 3px rgba(255, 255, 255, 0.9); }
+  html:not(.dark)[data-glass="on"] main :is(div, header, section):has(> h1):not(:is(.bg-white, .glass-card, .glass-dense, .glass-modal) *):not(:has(.bg-white)) p { color: #1e293b; }
+  html.dark[data-glass="on"] main :is(div, header, section):has(> h1):not(:is(.bg-white, .glass-card, .glass-dense, .glass-modal) *):not(:has(.bg-white)) :is(h1, p) { text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7); }
+
+  /* Dark theme: grey copy lighter, brand green as the neon accent. */
+  html.dark[data-glass="on"] :is(.text-slate-400, .text-slate-500, .dark\:text-slate-400, .dark\:text-slate-500) { color: #c3cedc; }
+  html.dark[data-glass="on"] :is(.dark\:text-emerald-400, .dark\:text-emerald-300, .dark\:text-brand-neon, .text-emerald-500, .text-emerald-400) { color: #00f5a0; }
+
+  /* Neon primary buttons with a glow (dark text on neon in the light theme). */
+  html:not(.dark)[data-glass="on"] :is(button, a).bg-emerald-500 { background-color: #00f5a0; color: #03261a; box-shadow: 0 0 18px rgba(0, 245, 160, 0.45); }
+  html.dark[data-glass="on"] :is(.bg-emerald-500, .dark\:bg-brand-neon) { box-shadow: 0 0 18px rgba(0, 245, 160, 0.35); }
 }
 
 /* No photo layer (and solid cards) when transparency is reduced or the toggle is off. */
@@ -114,6 +240,10 @@ body {
 @media not (prefers-reduced-transparency: reduce) {
   html[data-glass="on"] .app-bg { display: block; }
 }
+.app-bg-photo { filter: blur(5px) saturate(1.35); }
+.app-bg-scrim { background: linear-gradient(180deg, rgba(224, 234, 250, 0.42), rgba(224, 234, 250, 0.6)); }
+html.dark .app-bg-photo { filter: blur(5px) brightness(0.62) saturate(1.3); }
+html.dark .app-bg-scrim { background: linear-gradient(180deg, rgba(2, 6, 23, 0.42), rgba(2, 6, 23, 0.66)); }
 
 body {
   padding-top: env(safe-area-inset-top);
